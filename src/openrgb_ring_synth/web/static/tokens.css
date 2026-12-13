@@ -1,0 +1,157 @@
+/* Standardized semantic design tokens and switchable themes for openrgb-ring-synth */
+
+:root {
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --space-6: 30px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Layout density defaults (comfortable) */
+  --panel-pad: 16px;
+  --card-pad: 12px;
+  --rack-gap: 16px;
+  --control-h: 34px;
+  --font-size-base: 13.5px;
+  --font-size-sm: 12px;
+  --font-size-xs: 11px;
+
+  /* Motion */
+  --transition-fast: 120ms ease;
+  --transition-med: 200ms ease;
+
+  /* Shadows */
+  --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.36);
+  --shadow-drawer: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  /* Default theme: Obsidian Ice */
+  --bg-canvas: #090d14;
+  --bg-elevated: #0e1420;
+  --bg-gradient: radial-gradient(circle at 12% 0%, rgba(56, 166, 255, 0.11), transparent 44%),
+                 radial-gradient(circle at 88% 12%, rgba(57, 255, 20, 0.05), transparent 36%);
+
+  --surface-panel: #111826;
+  --surface-card: #161f30;
+  --surface-card-alt: #1b263b;
+  --surface-input: #0b111c;
+  --surface-hover: #212e46;
+
+  --border-subtle: rgba(148, 179, 224, 0.14);
+  --border-strong: rgba(148, 179, 224, 0.28);
+  --border-focus: var(--accent-primary);
+
+  --text-primary: #ebf2ff;
+  --text-secondary: #a2b4cf;
+  --text-muted: #6c7f9c;
+  --text-inverse: #07101a;
+
+  --accent-primary: #38a6ff;
+  --accent-secondary: #6ce5ff;
+  --accent-glow: rgba(56, 166, 255, 0.25);
+
+  --status-ok: #33d17a;
+  --status-warn: #f5b942;
+  --status-error: #ff4757;
+  --status-hit: #39ff14;
+}
+
+/* Theme 1: Obsidian Ice (explicit selector for theme switching) */
+:root[data-theme="obsidian-ice"] {
+  --bg-canvas: #090d14;
+  --bg-elevated: #0e1420;
+  --bg-gradient: radial-gradient(circle at 12% 0%, rgba(56, 166, 255, 0.12), transparent 44%),
+                 radial-gradient(circle at 88% 12%, rgba(57, 255, 20, 0.05), transparent 36%);
+  --surface-panel: #111826;
+  --surface-card: #161f30;
+  --surface-card-alt: #1b263b;
+  --surface-input: #0b111c;
+  --surface-hover: #212e46;
+  --border-subtle: rgba(148, 179, 224, 0.14);
+  --border-strong: rgba(148, 179, 224, 0.28);
+  --text-primary: #ebf2ff;
+  --text-secondary: #a2b4cf;
+  --text-muted: #6c7f9c;
+  --text-inverse: #07101a;
+  --accent-primary: #38a6ff;
+  --accent-secondary: #6ce5ff;
+  --accent-glow: rgba(56, 166, 255, 0.26);
+  --status-ok: #33d17a;
+  --status-warn: #f5b942;
+  --status-error: #ff4757;
+  --status-hit: #39ff14;
+}
+
+/* Theme 2: Midnight Crimson */
+:root[data-theme="midnight-crimson"] {
+  --bg-canvas: #0e090c;
+  --bg-elevated: #170e13;
+  --bg-gradient: radial-gradient(circle at 14% 0%, rgba(255, 42, 79, 0.14), transparent 46%),
+                 radial-gradient(circle at 88% 14%, rgba(56, 166, 255, 0.06), transparent 38%);
+  --surface-panel: #1a1116;
+  --surface-card: #22161d;
+  --surface-card-alt: #2b1b24;
+  --surface-input: #120b0f;
+  --surface-hover: #35212d;
+  --border-subtle: rgba(255, 130, 155, 0.15);
+  --border-strong: rgba(255, 130, 155, 0.30);
+  --text-primary: #fff0f3;
+  --text-secondary: #c9a7b2;
+  --text-muted: #8b6a75;
+  --text-inverse: #140508;
+  --accent-primary: #ff2a4f;
+  --accent-secondary: #ff7a90;
+  --accent-glow: rgba(255, 42, 79, 0.28);
+  --status-ok: #38d996;
+  --status-warn: #ffb84d;
+  --status-error: #ff4757;
+  --status-hit: #ff3b5c;
+}
+
+/* Theme 3: Phosphor Studio */
+:root[data-theme="phosphor-studio"] {
+  --bg-canvas: #080f0c;
+  --bg-elevated: #0d1713;
+  --bg-gradient: radial-gradient(circle at 12% 0%, rgba(46, 229, 138, 0.11), transparent 46%),
+                 radial-gradient(circle at 86% 12%, rgba(56, 166, 255, 0.05), transparent 38%);
+  --surface-panel: #101d17;
+  --surface-card: #15261f;
+  --surface-card-alt: #1b3128;
+  --surface-input: #0a1410;
+  --surface-hover: #213c31;
+  --border-subtle: rgba(120, 224, 172, 0.15);
+  --border-strong: rgba(120, 224, 172, 0.30);
+  --text-primary: #eafaf2;
+  --text-secondary: #98bfa9;
+  --text-muted: #618572;
+  --text-inverse: #04120b;
+  --accent-primary: #2ee58a;
+  --accent-secondary: #76f7b5;
+  --accent-glow: rgba(46, 229, 138, 0.25);
+  --status-ok: #2ee58a;
+  --status-warn: #f0c048;
+  --status-error: #ff5263;
+  --status-hit: #7bff38;
+}
+
+/* Compact Density Override */
+:root[data-density="compact"] {
+  --panel-pad: 11px;
+  --card-pad: 9px;
+  --rack-gap: 10px;
+  --control-h: 29px;
+  --font-size-base: 12.5px;
+  --font-size-sm: 11.5px;
+  --font-size-xs: 10.5px;
+}

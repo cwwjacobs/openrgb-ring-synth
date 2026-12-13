@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian-ice" data-density="comfortable">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>openrgb-ring-synth — Ring-Aware Audio RGB Studio</title>
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header id="status-bar" class="status-bar" aria-label="Engine status and master controls"></header>
+
+    <aside id="theme-drawer" class="theme-drawer hidden" aria-label="Theme and UI customization"></aside>
+
+    <section id="preset-bar" class="preset-bar" aria-label="Preset manager"></section>
+
+    <main class="rack-grid">
+      <section class="rack-column rack-column--visual">
+        <div class="panel panel--preview">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Halo² Ring Visualizer</h2>
+              <p class="panel-subtitle" id="preview-subtitle">Live zero-bleed ring preview (pre-gamma)</p>
+            </div>
+            <span class="badge badge--mono" id="preview-led-count">24 LEDs</span>
+          </div>
+          <div id="ring-preview" class="ring-preview-host"></div>
+        </div>
+
+        <div class="panel panel--meters">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Spectrum &amp; Onset Meters</h2>
+              <p class="panel-subtitle">48 kHz PipeWire sink monitor — discrete band triggers</p>
+            </div>
+            <span class="badge badge--mono" id="audio-rms-readout">RMS 0.00</span>
+          </div>
+          <div id="band-meters" class="band-meters-host"></div>
+        </div>
+      </section>
+
+      <section class="rack-column rack-column--controls">
+        <div class="panel panel--layers">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Modular Layer Stack</h2>
+              <p class="panel-subtitle">Zero-bleed locked-hue compositing (bottom &rarr; top priority)</p>
+            </div>
+          </div>
+          <div id="layer-stack" class="layer-stack-host"></div>
+        </div>
+
+        <div class="panel panel--mapper">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Interactive LED Ring Mapper</h2>
+              <p class="panel-subtitle">Probe physical LEDs, discover fan ring boundaries, and save topology</p>
+            </div>
+          </div>
+          <div id="mapper-panel" class="mapper-panel-host"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

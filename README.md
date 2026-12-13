@@ -21,3 +21,10 @@ This repository is built under **Terminus Protocol — U-KSL Core Canon v0.6**:
 - `presets/` — Starter and saved JSON presets.
 - `tests/` — Offline unit, DSP, compositor, and integration tests (`python -m pytest`).
 - `receipts/` — Stage 1/2/3 build and audit receipts.
+- `receipts/evidence/` — Live screenshots captured during Ultra Stage 3 verification.
+
+## Status
+
+- **Ultra Stage 3 whole-build verification: PASS (2026-12-13)** — see `receipts/ultra_stage3_verification.md`.
+- KSL-01 → KSL-04 complete, with fresh `.venv` suite (`222 passed`), live PipeWire sink-monitor capture (no microphone source opened), live WebSocket telemetry, rapid-preset-switch and zero-bleed challenge batteries, and real headless-browser rendering verified.
+- Unverified external boundaries: physical LED output through OpenRGB's SDK Server (`127.0.0.1:6742`) and live Bluetooth A2DP coexistence (no Bluetooth audio device was connected). Both are recorded honestly in the Ultra Stage 3 receipt — never faked as PASS.

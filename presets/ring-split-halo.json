@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "id": "ring-split-halo",
+  "name": "Ring Split: Hub Base + Halo Bass",
+  "description": "Dual-loop Halo2 split: steady blue-ice hub base on inner_ring, crisp crimson sub-bass BandFlash on outer_ring, and ice-white hi-hat Sparkle accents on outer_ring.",
+  "gamma": 2.2,
+  "master_brightness": 1.0,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.35,
+      "cooldown_ms": 90.0,
+      "smoothing": 0.2
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.0,
+      "onset_threshold": 1.35,
+      "cooldown_ms": 80.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.4,
+      "cooldown_ms": 70.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.0,
+      "onset_threshold": 1.45,
+      "cooldown_ms": 55.0,
+      "smoothing": 0.25
+    }
+  ],
+  "layers": [
+    {
+      "id": "hub_ice_base",
+      "type": "solid",
+      "name": "Inner Hub Blue-Ice Base",
+      "enabled": true,
+      "zone_id": "inner_ring",
+      "band_id": "mids",
+      "color": "#38A6FF",
+      "secondary_color": null,
+      "brightness_cap": 0.85,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.65,
+        "audio_reactivity": 0.35
+      }
+    },
+    {
+      "id": "halo_bass_flash",
+      "type": "band_flash",
+      "name": "Outer Halo Sub-Bass Flash",
+      "enabled": true,
+      "zone_id": "outer_ring",
+      "band_id": "sub_bass",
+      "color": "#FF1E3C",
+      "secondary_color": null,
+      "brightness_cap": 0.95,
+      "blend_mode": "replace",
+      "params": {
+        "hold_ms": 20.0,
+        "decay_ms": 160.0,
+        "decay_curve": 1.8,
+        "trigger_level": 0.0,
+        "pattern": "full",
+        "velocity_scale": false
+      }
+    },
+    {
+      "id": "halo_highs_sparkle",
+      "type": "sparkle",
+      "name": "Outer Halo Highs Sparkle",
+      "enabled": true,
+      "zone_id": "outer_ring",
+      "band_id": "highs",
+      "color": "#E6F7FF",
+      "secondary_color": null,
+      "brightness_cap": 0.85,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.35,
+        "decay_ms": 90.0,
+        "min_level": 0.18,
+        "seed": null
+      }
+    }
+  ]
+}
