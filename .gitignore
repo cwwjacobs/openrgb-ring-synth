@@ -1,0 +1,26 @@
+# Local virtual environments
+.venv/
+venv/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local machine runtime state (personal live calibration/logs)
+runtime/
+
+# OS / Editor noise
+.DS_Store
+*.swp
+*.swo
+*~
