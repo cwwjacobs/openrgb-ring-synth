@@ -23,6 +23,14 @@ This repository is built under **Terminus Protocol — U-KSL Core Canon v0.6**:
 - `receipts/` — Stage 1/2/3 build and audit receipts.
 - `receipts/evidence/` — Live screenshots captured during Ultra Stage 3 verification.
 
+## One-Click Launchers
+
+- `scripts/launch.sh` — starts the OpenRGB SDK server on `127.0.0.1:6742` (if not already running), starts the engine + Web UI on `127.0.0.1:8765`, then opens the UI. Safe to run when things are already up; logs go to `~/.local/state/openrgb-ring-synth/`.
+- `scripts/stop.sh` — stops the engine and the OpenRGB SDK server. It only signals Python/OpenRGB processes, never shells that merely mention the script names.
+- Desktop and Applications-menu entries (installed locally): **OpenRGB Ring Synth** and **Stop OpenRGB Ring Synth**.
+
+OpenRGB must run outside any agent sandbox — sandboxes get a synthetic `/dev` without `hidraw*` nodes, so OpenRGB would see zero controllers.
+
 ## Status
 
 - **Ultra Stage 3 whole-build verification: PASS (2026-12-13)** — see `receipts/ultra_stage3_verification.md`.
