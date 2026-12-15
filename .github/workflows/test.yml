@@ -35,7 +35,7 @@ jobs:
 
   # One-time beta publication. Only the push immediately after the tested commit is eligible.
   beta:
-    if: github.event_name == 'push' && github.repository == 'cwwjacobs/openrgb-ring-synth' && github.ref == 'refs/heads/studio-v0.2' && github.event.before == 'a41b084ea76b4b4e89f045d2446687031c060ef2'
+    if: github.event_name == 'push' && github.repository == 'cwwjacobs/openrgb-ring-synth' && github.ref == 'refs/heads/studio-v0.2' && github.event.before == 'b570f2b64892e17a5aac3e8076766d5f04ea8c16'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -48,7 +48,7 @@ jobs:
         run: |
           gh release create v0.2.0-beta.1 \
             --repo cwwjacobs/openrgb-ring-synth \
-            --target a41b084ea76b4b4e89f045d2446687031c060ef2 \
+            --target "$GITHUB_SHA" \
             --prerelease \
             --title "Ring Synth Studio v0.2.0 beta 1" \
             --notes-file - <<'NOTES'
