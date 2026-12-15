@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "id": "abyssal-cobalt-drop",
+  "name": "Deep Cobalt Drop",
+  "description": "Rich deep-cobalt sub-bass wave rolling across every fan, pierced by deep crimson hub impacts rippling out into emerald shockwaves and royal violet high sparks.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.05,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 135.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.25
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.15,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.22
+    }
+  ],
+  "layers": [
+    {
+      "id": "cobalt_bass_tide",
+      "type": "fan_wave",
+      "name": "Deep Cobalt Sub-Bass Tide",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "sub_bass",
+      "color": "#0E4BFF",
+      "secondary_color": null,
+      "brightness_cap": 0.55,
+      "blend_mode": "replace",
+      "params": {
+        "speed": 0.22,
+        "direction": 1,
+        "wavelength": 1.2,
+        "min_brightness": 0.3,
+        "audio_boost": 0.55,
+        "phase_mode": "per_fan"
+      }
+    },
+    {
+      "id": "crimson_emerald_drop",
+      "type": "radial_ripple",
+      "name": "Crimson Hub -> Emerald Kick Wave",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "kick",
+      "color": "#00D65B",
+      "secondary_color": "#E60026",
+      "brightness_cap": 0.95,
+      "blend_mode": "replace",
+      "params": {
+        "duration_ms": 440.0,
+        "hub_ratio": 0.3,
+        "wave_width": 0.26,
+        "spread_mode": "dual_wave",
+        "max_ripples": 4,
+        "rotate_origin": true,
+        "level_trigger": 0.0
+      }
+    },
+    {
+      "id": "violet_high_sparks",
+      "type": "sparkle",
+      "name": "Royal Violet Highs Sparks",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "highs",
+      "color": "#8A2BFF",
+      "secondary_color": null,
+      "brightness_cap": 0.95,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.26,
+        "decay_ms": 95.0,
+        "min_level": 0.16,
+        "seed": null
+      }
+    }
+  ]
+}

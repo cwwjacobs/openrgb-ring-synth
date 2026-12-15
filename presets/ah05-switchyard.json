@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "ah05-switchyard",
+  "name": "Switchyard",
+  "description": "A lime pulse travels one fan per kick and bounces at the ends. Violet spokes spin up with the midrange. Best on independent fans.",
+  "gamma": 1.32,
+  "master_brightness": 0.81,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 225.0,
+      "high_hz": 3600.0,
+      "gain": 1.16,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.52
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah05_00",
+      "type": "audio_comet",
+      "name": "Violet rotor",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "mids",
+      "color": "#BA58FF",
+      "secondary_color": null,
+      "brightness_cap": 0.74,
+      "blend_mode": "replace",
+      "params": {
+        "base_speed": 0.13,
+        "direction": 1,
+        "comet_count": 2,
+        "tail_length": 0.35,
+        "head_width": 1.05,
+        "spawn_on_hit": false,
+        "max_spawned": 4,
+        "spawn_speed": 1.25,
+        "spawn_revolutions": 1.0,
+        "speed_kick": 0.68,
+        "speed_drag": 3.5,
+        "tail_punch": 0.27,
+        "flip_on_hit": false
+      }
+    },
+    {
+      "id": "ah05_01",
+      "type": "fan_bounce",
+      "name": "One stop per kick",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "kick",
+      "color": "#BAFF23",
+      "secondary_color": null,
+      "brightness_cap": 0.93,
+      "blend_mode": "replace",
+      "params": {
+        "step_on_hit": true,
+        "auto_step_s": 0,
+        "trail_decay_ms": 540,
+        "bounce": true,
+        "floor_brightness": 0
+      }
+    }
+  ]
+}

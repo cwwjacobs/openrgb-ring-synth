@@ -101,7 +101,7 @@ def _ws_read_server_frame(sock: socket.socket) -> tuple[bool, int, bytes]:
     return fin, opcode, payload
 
 
-def _ws_connect(port: int) -> tuple[socket.socket, bytes]:
+def _ws_connect(port: int) -> socket.socket:
     sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
     key = base64.b64encode(os.urandom(16)).decode("ascii")
     expected_accept = compute_accept_key(key)
@@ -116,13 +116,13 @@ def _ws_connect(port: int) -> tuple[socket.socket, bytes]:
     ).encode("ascii")
     sock.sendall(request)
 
+    # The server can send its first frame immediately after the 101 response.
+    # Read only through the delimiter, leaving all frame bytes for the decoder.
     header_buf = bytearray()
-    while b"\r\n\r\n" not in header_buf:
-        chunk = sock.recv(4096)
-        assert chunk, "Connection closed before WebSocket handshake completed"
-        header_buf.extend(chunk)
-
-    raw_headers, leftover = bytes(header_buf).split(b"\r\n\r\n", 1)
+    while not header_buf.endswith(b"\r\n\r\n"):
+        header_buf.extend(_recv_exact(sock, 1))
+        assert len(header_buf) <= 16384, "Oversized WebSocket handshake"
+    raw_headers = bytes(header_buf[:-4])
     lines = raw_headers.decode("ascii").split("\r\n")
     assert lines[0] == "HTTP/1.1 101 Switching Protocols"
     hdrs: dict[str, str] = {}
@@ -131,7 +131,7 @@ def _ws_connect(port: int) -> tuple[socket.socket, bytes]:
         hdrs[k.strip().lower()] = v.strip()
     assert hdrs.get("upgrade", "").lower() == "websocket"
     assert hdrs.get("sec-websocket-accept") == expected_accept
-    return sock, leftover
+    return sock
 
 
 def test_rfc6455_accept_key_standard_vector() -> None:
@@ -371,6 +371,22 @@ def test_full_rest_api_endpoints_and_error_semantics(tmp_path: Path) -> None:
         assert probe["mapper"]["highlighted_indices"] == [3]
         assert probe["mapper"]["preview_colors"][3] == "#00FFCC"
 
+        status, _, blocks = _http_json(
+            p,
+            "POST",
+            "/api/v1/mapper/probe",
+            {"mode": "blocks", "block_size": 4, "block_colors": ["#FF0000", "#00FF00"]},
+        )
+        assert status == 200
+        assert blocks["mapper"]["probe_kind"] == "blocks"
+        assert blocks["mapper"]["block_size"] == 4
+        assert blocks["mapper"]["preview_colors"][:8] == ["#FF0000"] * 4 + ["#00FF00"] * 4
+
+        status, _, bad_blocks = _http_json(
+            p, "POST", "/api/v1/mapper/probe", {"mode": "blocks", "block_size": 0}
+        )
+        assert status == 400
+
         status, _, exited = _http_json(p, "POST", "/api/v1/mapper/exit")
         assert status == 200
         assert exited["mode"] == "live"
@@ -403,10 +419,8 @@ def test_rfc6455_websocket_telemetry_mutations_and_zero_leaked_threads(tmp_path:
         enable_sdk=False,
     ) as engine:
         with LocalWebServer(engine, host="127.0.0.1", port=0, telemetry_hz=30.0) as server:
-            sock, leftover = _ws_connect(server.port)
+            sock = _ws_connect(server.port)
             try:
-                assert leftover == b""  # Handshake + first frame clean
-
                 # 1. Read 3 live telemetry frames from the 30 Hz broadcast hub.
                 frames: list[dict[str, Any]] = []
                 for _ in range(3):
@@ -525,7 +539,7 @@ def test_strict_rfc8259_json_rejects_nan_and_infinity_rest_and_ws(tmp_path: Path
             assert body["code"] == "bad_request"
 
         # WebSocket strict RFC 8259 JSON rejection (must reply with strict JSON error, never raw NaN)
-        sock, _ = _ws_connect(server.port)
+        sock = _ws_connect(server.port)
         try:
             mask = b"\x01\x02\x03\x04"
             for bad_msg in (b'{"type":"ping","ts":NaN}', b'{"type":"ping","ts":Infinity}'):

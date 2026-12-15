@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "ah07-velvet-static",
+  "name": "Velvet Static",
+  "description": "A rose halo follows the voice. Low notes warm the center to copper. A few pearl sparks drift across the rim on cymbals.",
+  "gamma": 1.38,
+  "master_brightness": 0.62,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 225.0,
+      "high_hz": 3600.0,
+      "gain": 1.16,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.52
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah07_00",
+      "type": "solid",
+      "name": "Copper",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "sub_bass",
+      "color": "#FF7D32",
+      "secondary_color": null,
+      "brightness_cap": 0.78,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.26,
+        "audio_reactivity": 1.0
+      }
+    },
+    {
+      "id": "ah07_01",
+      "type": "solid",
+      "name": "Rose silk",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#F12B76",
+      "secondary_color": null,
+      "brightness_cap": 0.65,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.15,
+        "audio_reactivity": 1.0
+      }
+    },
+    {
+      "id": "ah07_02",
+      "type": "sparkle",
+      "name": "Treble dust",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "highs",
+      "color": "#FFE4CB",
+      "secondary_color": null,
+      "brightness_cap": 0.88,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.054,
+        "decay_ms": 205,
+        "min_level": 0.44,
+        "seed": 612
+      }
+    }
+  ]
+}

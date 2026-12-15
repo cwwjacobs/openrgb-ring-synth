@@ -16,10 +16,10 @@ export function createStatusBar(container, handlers) {
   const brandText = document.createElement("div");
   const title = document.createElement("h1");
   title.className = "brand-title";
-  title.textContent = "openrgb-ring-synth";
+  title.textContent = "Ring Synth";
   const sub = document.createElement("p");
   sub.className = "brand-sub";
-  sub.textContent = "Zero-Bleed Circular Audio-Reactive RGB Engine";
+  sub.textContent = "";
   brandText.append(title, sub);
   brandGroup.append(brandMark, brandText);
 
@@ -37,11 +37,11 @@ export function createStatusBar(container, handlers) {
     return { el, label };
   }
 
-  const modePill = makePill("MODE: LIVE");
-  const audioPill = makePill("AUDIO: --");
-  const sdkPill = makePill("SDK: --");
-  const fpsPill = makePill("FPS: --");
-  const wsPill = makePill("WS: --");
+  const modePill = makePill("SHOW");
+  const audioPill = makePill("Sound: --");
+  const sdkPill = makePill("Lights: --");
+  const fpsPill = makePill("-- fps");
+  const wsPill = makePill("Link: --");
   pillsWrap.append(modePill.el, audioPill.el, sdkPill.el, fpsPill.el, wsPill.el);
 
   const controlsWrap = document.createElement("div");
@@ -70,7 +70,8 @@ export function createStatusBar(container, handlers) {
   gammaBox.className = "inline-slider";
   const gammaLabel = document.createElement("label");
   gammaLabel.htmlFor = "master-gamma-slider";
-  gammaLabel.textContent = "Gamma";
+  gammaLabel.textContent = "Curve";
+  gammaBox.title = "Dimmer curve (gamma). Higher = deeper, punchier darks.";
   const gammaInput = document.createElement("input");
   gammaInput.id = "master-gamma-slider";
   gammaInput.type = "range";
@@ -88,16 +89,28 @@ export function createStatusBar(container, handlers) {
   blackoutBtn.type = "button";
   blackoutBtn.className = "btn btn--danger";
   blackoutBtn.textContent = "Blackout";
-  blackoutBtn.title = "Instant LED blackout (Shortcut: B)";
+  blackoutBtn.title = "Kill all lights instantly (key: B)";
 
   // Theme Drawer Toggle
   const themeBtn = document.createElement("button");
   themeBtn.type = "button";
   themeBtn.className = "btn";
   themeBtn.textContent = "Theme";
-  themeBtn.title = "Customize UI theme, accent, and density";
+  themeBtn.title = "Colors and size of this page";
 
-  controlsWrap.append(brightBox, gammaBox, blackoutBtn, themeBtn);
+  // Big Start control: visible whenever the engine is paused in Mapper mode.
+  const goLiveBtn = document.createElement("button");
+  goLiveBtn.type = "button";
+  goLiveBtn.className = "btn go-live-btn hidden";
+  goLiveBtn.textContent = "▶ START";
+  goLiveBtn.title = "Leave patch mode and start the light show";
+  goLiveBtn.addEventListener("click", () => handlers.onGoLive());
+
+  const liveIndicator = document.createElement("span");
+  liveIndicator.className = "live-indicator hidden";
+  liveIndicator.textContent = "SHOW LIVE";
+
+  controlsWrap.append(goLiveBtn, liveIndicator, brightBox, gammaBox, blackoutBtn, themeBtn);
   container.append(brandGroup, pillsWrap, controlsWrap);
 
   let currentBlackout = false;
@@ -147,10 +160,10 @@ export function createStatusBar(container, handlers) {
   function updateWsStatus(status) {
     if (status === "connected") {
       setPillVariant(wsPill, "ok");
-      wsPill.label.textContent = "WS: LIVE";
+      wsPill.label.textContent = "Link: OK";
     } else {
       setPillVariant(wsPill, "warn");
-      wsPill.label.textContent = "WS: RECONNECT";
+      wsPill.label.textContent = "Link: reconnecting";
     }
   }
 
@@ -159,25 +172,27 @@ export function createStatusBar(container, handlers) {
 
     const isMapper = telemetry.mode === "mapper";
     setPillVariant(modePill, isMapper ? "accent" : "ok");
-    modePill.label.textContent = isMapper ? "MODE: MAPPER" : "MODE: LIVE";
+    modePill.label.textContent = isMapper ? "PATCH" : "SHOW";
+    goLiveBtn.classList.toggle("hidden", !isMapper);
+    liveIndicator.classList.toggle("hidden", isMapper);
 
     // PipeWire Audio Pill
     const audio = telemetry.audio || {};
     if (!audio.enabled) {
       setPillVariant(audioPill, "warn");
-      audioPill.label.textContent = "AUDIO: SIM";
+      audioPill.label.textContent = "Sound: off (sim)";
       audioPill.el.title = "Audio capture disabled (--no-audio)";
     } else if (audio.state === "running") {
       setPillVariant(audioPill, audio.is_silent ? "ok" : "ok");
-      audioPill.label.textContent = audio.is_silent ? "AUDIO: IDLE" : "AUDIO: ACTIVE";
+      audioPill.label.textContent = audio.is_silent ? "Sound: quiet" : "Sound: playing";
       audioPill.el.title = `PipeWire monitor: ${audio.device || "@DEFAULT_MONITOR@"}`;
     } else if (audio.state === "reconnecting" || audio.state === "starting") {
       setPillVariant(audioPill, "warn");
-      audioPill.label.textContent = `AUDIO: ${String(audio.state).toUpperCase()}`;
+      audioPill.label.textContent = `Sound: ${String(audio.state)}`;
       audioPill.el.title = audio.last_error || "Reconnecting to PipeWire monitor";
     } else {
       setPillVariant(audioPill, "error");
-      audioPill.label.textContent = `AUDIO: ${String(audio.state || "OFF").toUpperCase()}`;
+      audioPill.label.textContent = `Sound: ${String(audio.state || "off")}`;
       audioPill.el.title = audio.last_error || "Audio capture stopped";
     }
 
@@ -185,22 +200,22 @@ export function createStatusBar(container, handlers) {
     const sdk = telemetry.sdk || {};
     if (!sdk.enabled) {
       setPillVariant(sdkPill, "warn");
-      sdkPill.label.textContent = "SDK: PREVIEW";
+      sdkPill.label.textContent = "Lights: preview only";
       sdkPill.el.title = "OpenRGB SDK disabled (--no-sdk); local preview active";
     } else if (sdk.connected) {
       setPillVariant(sdkPill, "ok");
-      sdkPill.label.textContent = "SDK: DIRECT";
+      sdkPill.label.textContent = "Lights: connected";
       sdkPill.el.title = `Connected to ${sdk.controller_name || "OpenRGB"} (${sdk.host}:${sdk.port})`;
     } else {
       setPillVariant(sdkPill, "warn");
-      sdkPill.label.textContent = "SDK: OFFLINE";
+      sdkPill.label.textContent = "Lights: offline";
       sdkPill.el.title = sdk.last_error || "OpenRGB SDK offline — preview active, auto-reconnecting";
     }
 
     // FPS Pill
     const measured = typeof telemetry.fps_measured === "number" ? telemetry.fps_measured.toFixed(0) : "0";
     const target = telemetry.fps_target || 60;
-    fpsPill.label.textContent = isMapper ? "FPS: PAUSED" : `FPS: ${measured}/${target}`;
+    fpsPill.label.textContent = isMapper ? "Paused" : `${measured}/${target} fps`;
     setPillVariant(fpsPill, isMapper ? "warn" : "");
 
     // Master Controls
@@ -216,7 +231,7 @@ export function createStatusBar(container, handlers) {
     currentBlackout = Boolean(telemetry.blackout);
     if (currentBlackout) {
       blackoutBtn.className = "btn btn--blackout-active";
-      blackoutBtn.textContent = "BLACKOUT ON";
+      blackoutBtn.textContent = "BLACKOUT ON (B)";
     } else {
       blackoutBtn.className = "btn btn--danger";
       blackoutBtn.textContent = "Blackout";

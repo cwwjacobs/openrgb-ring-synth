@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "beat-relay-copy",
+  "name": "Beat Relay Copy",
+  "description": "Crisp cyan pulse bouncing fan-to-fan across the case on every kick hit, snapping bright lime on strong impacts.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.2
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.1,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.25
+    }
+  ],
+  "layers": [
+    {
+      "id": "relay_base",
+      "type": "solid",
+      "name": "Deep Slate Floor",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": null,
+      "color": "#0F4C81",
+      "secondary_color": null,
+      "brightness_cap": 0.25,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.25,
+        "audio_reactivity": 0.0
+      }
+    },
+    {
+      "id": "kick_relay",
+      "type": "fan_bounce",
+      "name": "Kick Beat Relay",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "kick",
+      "color": "#00C8FF",
+      "secondary_color": "#39FF14",
+      "brightness_cap": 0.95,
+      "blend_mode": "replace",
+      "params": {
+        "step_on_hit": true,
+        "auto_step_s": 0.6,
+        "trail_decay_ms": 460.0,
+        "bounce": true,
+        "floor_brightness": 0.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "midnight-minimal",
+  "name": "Midnight Minimal",
+  "description": "Low-glare focus lighting: understated sapphire inner hubs with a slow, crisp cyan orbit on outer halos.",
+  "gamma": 2.2,
+  "master_brightness": 0.65,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.2
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.0,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.25
+    }
+  ],
+  "layers": [
+    {
+      "id": "sapphire_hub",
+      "type": "solid",
+      "name": "Sapphire Hub Glow",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": null,
+      "color": "#1E5AA8",
+      "secondary_color": null,
+      "brightness_cap": 0.4,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.4,
+        "audio_reactivity": 0.0
+      }
+    },
+    {
+      "id": "slow_cyan_orbit",
+      "type": "audio_comet",
+      "name": "Slow Cyan Orbit",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#38D0FF",
+      "secondary_color": null,
+      "brightness_cap": 0.75,
+      "blend_mode": "replace",
+      "params": {
+        "base_speed": 0.18,
+        "direction": 1,
+        "comet_count": 1,
+        "tail_length": 0.45,
+        "head_width": 1.0,
+        "spawn_on_hit": false,
+        "max_spawned": 2,
+        "spawn_speed": 0.9,
+        "spawn_revolutions": 1.0,
+        "speed_kick": 0.25,
+        "speed_drag": 3.5,
+        "tail_punch": 0.2,
+        "flip_on_hit": false
+      }
+    }
+  ]
+}

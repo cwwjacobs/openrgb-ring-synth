@@ -1,71 +1,56 @@
 #!/usr/bin/env bash
-# One-click launcher: OpenRGB SDK server + audio-reactive engine + local Web UI.
-#
-# Safe to run repeatedly: anything already listening is reused.
-# Logs: ~/.local/state/openrgb-ring-synth/{openrgb,engine}.log
-set -u
-
-REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-PY="$REPO_DIR/.venv/bin/python"
-OPENRGB="${OPENRGB_BIN:-$HOME/.local/bin/openrgb}"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/openrgb-ring-synth"
-LOG_OPENRGB="$STATE_DIR/openrgb.log"
-LOG_ENGINE="$STATE_DIR/engine.log"
-
-SDK_HOST=127.0.0.1
-SDK_PORT=6742
-WEB_PORT=8765
-URL="http://127.0.0.1:$WEB_PORT/"
-
-mkdir -p "$STATE_DIR"
-
-notify() {
-    command -v notify-send >/dev/null 2>&1 && notify-send "OpenRGB Ring Synth" "$1" || true
-}
-
+# Start the local engine and open Studio. OpenRGB runs as a separate application.
+set -eu
+umask 077
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$ROOT"
+PY="$ROOT/.venv/bin/python"
+PROFILE="${XDG_DATA_HOME:-$HOME/.local/share}/openrgb-ring-synth/studio"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/openrgb-ring-synth/studio"
+SYS="${SYSTEM_PYTHON:-/usr/bin/python3}"
+export PYTHONPATH="$ROOT/src"
 fail() {
-    notify "Could not start: $1
-Logs: $STATE_DIR"
+    printf '%s\n' "$1" >&2
+    if command -v notify-send >/dev/null; then notify-send 'Ring Synth' "$1" || true; fi
     exit 1
 }
-
-port_open() {
-    (exec 3<>"/dev/tcp/$SDK_HOST/$1") 2>/dev/null
+[[ -x $PY ]] || fail "Run ./scripts/install.sh first."
+mkdir -p "$STATE"
+exec 9>"$STATE/launch.lock"
+flock 9
+"$PY" scripts/profile.py "$PROFILE"
+opts=(--presets-dir "$PROFILE/scenes" --topology "$PROFILE/topology.json" --session "$PROFILE/session.json")
+case "${1-}" in
+    --check) "$PY" -c 'from openrgb_ring_synth.cli import create_runtime,parse_args
+e,s=create_runtime(parse_args())
+print(e.preset.name, len(e.list_presets()), "scenes", e.topology.controller_name)' "${opts[@]}" --no-sdk --no-audio
+        exit ;;
+    --preview) opts+=(--no-sdk) ;;
+    "") ;;
+    *) fail "Usage: scripts/launch.sh [--preview|--check]" ;;
+esac
+running() {
+    local pid
+    read -r pid < "$STATE/engine.pid" || return 1
+    [[ $pid =~ ^[0-9]+$ ]] && grep -Fzxq -- "$PROFILE/scenes" "/proc/$pid/cmdline" 2>/dev/null
 }
-
-# wait_port <port> <seconds>
-wait_port() {
-    local waited=0
-    local limit=$(( $2 * 4 ))
-    while [ "$waited" -lt "$limit" ]; do
-        port_open "$1" && return 0
-        sleep 0.25
-        waited=$((waited + 1))
+port_open() { (exec 3<>/dev/tcp/127.0.0.1/8765) 2>/dev/null; }
+if port_open; then
+    running 2>/dev/null || fail "Port 8765 is already in use by another application or profile."
+    if [[ ${1-} == --preview ]] && ! grep -Fzxq -- --no-sdk "/proc/$(cat "$STATE/engine.pid")/cmdline"; then
+        fail "Stop the live engine first with scripts/stop.sh."
+    fi
+else
+    setsid nohup "$PY" -m openrgb_ring_synth "${opts[@]}" >>"$STATE/engine.log" 2>&1 </dev/null 9>&- &
+    echo "$!" > "$STATE/engine.pid"
+    for ((i=0;i<80;i++)); do
+        if port_open; then break; fi
+        sleep .125
     done
-    return 1
-}
-
-[ -x "$PY" ] || fail "Python environment missing at $PY"
-[ -x "$OPENRGB" ] || fail "OpenRGB launcher missing at $OPENRGB"
-[ -d "$REPO_DIR" ] || fail "project folder missing at $REPO_DIR"
-
-cd "$REPO_DIR" || fail "cannot enter $REPO_DIR"
-
-# 1. OpenRGB SDK server (must run outside any sandbox to see hidraw devices).
-if ! port_open "$SDK_PORT"; then
-    setsid nohup "$OPENRGB" --server --server-host "$SDK_HOST" --server-port "$SDK_PORT" \
-        >>"$LOG_OPENRGB" 2>&1 </dev/null &
-    wait_port "$SDK_PORT" 20 || fail "OpenRGB SDK server did not open port $SDK_PORT"
+    port_open && running || fail "Startup failed. See $STATE/engine.log."
 fi
-
-# 2. Engine + Web UI.
-if ! port_open "$WEB_PORT"; then
-    setsid nohup "$PY" -m openrgb_ring_synth --port "$WEB_PORT" --telemetry-hz 30 \
-        >>"$LOG_ENGINE" 2>&1 </dev/null &
-    wait_port "$WEB_PORT" 20 || fail "engine did not open port $WEB_PORT"
+exec 9>&-
+if [[ -x $SYS ]] && "$SYS" -m openrgb_ring_synth.studio --check >/dev/null 2>&1; then
+    "$SYS" -m openrgb_ring_synth.studio >>"$STATE/desktop.log" 2>&1 && exit 0
 fi
-
-# 3. Open the UI once the engine has had a moment to attach to the SDK.
-sleep 1
-xdg-open "$URL" >/dev/null 2>&1 </dev/null &
-notify "Running at $URL — use Stop OpenRGB Ring Synth to shut it down."
+exec xdg-open http://127.0.0.1:8765/

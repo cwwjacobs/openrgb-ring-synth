@@ -23,10 +23,13 @@ const previewLedCountEl = document.getElementById("preview-led-count");
 const previewSubtitleEl = document.getElementById("preview-subtitle");
 const audioRmsEl = document.getElementById("audio-rms-readout");
 const toastContainer = document.getElementById("toast-container");
+const findFansBtn = document.getElementById("find-fans-btn");
+const mapperDetails = document.getElementById("mapper-details");
 
 let appState = null;
 let pendingTelemetry = null;
 let rafScheduled = false;
+let lastMode = null;
 
 function showToast(message, variant = "info") {
   const toast = document.createElement("div");
@@ -70,6 +73,11 @@ const statusBar = createStatusBar(statusBarHost, {
       applyFullState(res.state, { rebuildEditors: false });
     }, enabled ? "Blackout enabled" : "Blackout cleared"),
   onToggleThemeDrawer: () => themePanel.toggle(),
+  onGoLive: () =>
+    runAction(async () => {
+      const res = await api.exitMapper();
+      applyFullState(res.state);
+    }, "Show is live"),
 });
 
 const presetBar = createPresetBar(presetBarHost, {
@@ -77,12 +85,12 @@ const presetBar = createPresetBar(presetBarHost, {
     runAction(async () => {
       const res = await api.activatePreset(id);
       applyFullState(res.state);
-    }, `Activated preset "${id}"`),
+    }, `Scene loaded: ${id}`),
   onSave: (id) =>
     runAction(async () => {
       await api.savePreset(id);
       await refreshState();
-    }, `Saved preset "${id}"`),
+    }, `Scene saved: ${id}`),
   onDuplicate: (sourceId, newId, newName) =>
     runAction(async () => {
       await api.duplicatePreset(sourceId, {
@@ -92,17 +100,17 @@ const presetBar = createPresetBar(presetBarHost, {
         activate: true,
       });
       await refreshState();
-    }, `Created preset "${newName}"`),
+    }, `New scene: ${newName}`),
   onDelete: (id) =>
     runAction(async () => {
       await api.deletePreset(id);
       await refreshState();
-    }, `Deleted preset "${id}"`),
+    }, `Scene deleted: ${id}`),
   onImport: (parsed) =>
     runAction(async () => {
       const res = await api.importPreset(parsed, { overwrite: true, activate: true });
       await refreshState();
-      showToast(`Imported preset "${res.preset.name}"`, "ok");
+      showToast(`Scene imported: ${res.preset.name}`, "ok");
     }),
   onError: (msg) => showToast(msg, "error"),
 });
@@ -137,7 +145,7 @@ const layerStack = createLayerStack(layerStackHost, {
     runAction(async () => {
       await api.addLayer(layer);
       await refreshState();
-    }, `Added ${layer.type} layer`),
+    }, `Added ${layer.name}`),
   onPatchLayer: (layerId, patch) =>
     runAction(async () => {
       const res = await api.patchLayer(layerId, patch);
@@ -156,7 +164,7 @@ const layerStack = createLayerStack(layerStackHost, {
     runAction(async () => {
       await api.deleteLayer(layerId);
       await refreshState();
-    }, `Removed layer "${layerId}"`),
+    }, "FX removed"),
   onReorderLayers: (layerIds) =>
     runAction(async () => {
       await api.reorderLayers(layerIds);
@@ -174,24 +182,29 @@ const mapperPanel = createMapperPanel(mapperPanelHost, {
     runAction(async () => {
       const res = await api.exitMapper();
       applyFullState(res.state);
-    }, "Resumed LIVE mode"),
+    }, "Show is live"),
   onSaveTopology: (topology) =>
     runAction(async () => {
       await api.saveTopology(topology, true);
       await refreshState();
-    }, "Topology saved atomically"),
+    }, "Fan layout saved"),
   onError: (msg) => showToast(msg, "error"),
 });
 
 function applyFullState(state, { rebuildEditors = true, rebuildLayers = true } = {}) {
   appState = state;
+  // Open the Patch panel when entering patch mode so its controls (and color key) are visible.
+  if (mapperDetails && state.mode === "mapper" && lastMode !== "mapper") {
+    mapperDetails.open = true;
+  }
+  lastMode = state.mode;
   if (previewLedCountEl && state.topology) {
     previewLedCountEl.textContent = `${state.topology.total_leds} LEDs`;
   }
   if (previewSubtitleEl) {
     previewSubtitleEl.textContent = state.mode === "mapper"
-      ? "Interactive LED Mapper probe output"
-      : "Live zero-bleed ring preview (pre-gamma)";
+      ? "Patch mode: showing test lights"
+      : "What your fans are showing";
   }
   ringPreview.setTopology(state.topology);
   presetBar.render(state);
@@ -219,8 +232,8 @@ function renderTelemetry(telemetry) {
   ringPreview.updateTelemetry(telemetry);
   bandMeters.updateTelemetry(telemetry);
   if (audioRmsEl && telemetry.audio) {
-    const rms = typeof telemetry.audio.rms === "number" ? telemetry.audio.rms.toFixed(2) : "0.00";
-    audioRmsEl.textContent = `RMS ${rms}`;
+    const pct = typeof telemetry.audio.rms === "number" ? Math.round(telemetry.audio.rms * 100) : 0;
+    audioRmsEl.textContent = `Input ${pct}%`;
   }
 }
 
@@ -236,6 +249,15 @@ function scheduleTelemetry(telemetry) {
       renderTelemetry(frame);
     }
   });
+}
+
+if (findFansBtn) {
+  findFansBtn.addEventListener("click", () =>
+    runAction(async () => {
+      await api.probeMapper({ mode: "blocks", block_size: mapperPanel.getFinderBlock() });
+      await refreshState({ rebuildLayers: false });
+    }, "Fans lit in colors — see the key under Patch")
+  );
 }
 
 // Keyboard shortcut: 'B' toggles blackout when not typing inside an input

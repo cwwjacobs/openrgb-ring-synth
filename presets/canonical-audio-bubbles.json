@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "id": "canonical-audio-bubbles",
+  "name": "Zero-Bleed Audio Bubbles",
+  "description": "Audio Bubbles rebuilt with zero color bleed and zero headset hijacking: expanding Cyan, Hot Pink, Royal Purple, and Liquid Gold sound bubbles popping independently across every fan.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.25
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.05,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.05,
+      "onset_threshold": 1.46,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.24
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.15,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.22
+    }
+  ],
+  "layers": [
+    {
+      "id": "bubble_purple_bed",
+      "type": "solid",
+      "name": "Deep Royal Purple Depth",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "sub_bass",
+      "color": "#7B1FFF",
+      "secondary_color": null,
+      "brightness_cap": 0.28,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.35,
+        "audio_reactivity": 0.65
+      }
+    },
+    {
+      "id": "kick_cyan_pink_bubbles",
+      "type": "audio_bubbles",
+      "name": "Kick: Cyan & Hot Pink Bubbles",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "kick",
+      "color": "#00E5FF",
+      "secondary_color": "#FF1493",
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "expand_speed": 1.05,
+        "max_radius": 0.85,
+        "shell_width": 0.24,
+        "hollow": true,
+        "scatter_fans": true,
+        "max_bubbles": 10,
+        "spawn_rate": 0.5,
+        "min_level": 0.28,
+        "seed": null
+      }
+    },
+    {
+      "id": "mids_pink_bubbles",
+      "type": "audio_bubbles",
+      "name": "Mids: Hot Pink Halo Bubbles",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#FF1493",
+      "secondary_color": "#7B1FFF",
+      "brightness_cap": 0.9,
+      "blend_mode": "replace",
+      "params": {
+        "expand_speed": 1.25,
+        "max_radius": 0.68,
+        "shell_width": 0.22,
+        "hollow": true,
+        "scatter_fans": true,
+        "max_bubbles": 8,
+        "spawn_rate": 0.55,
+        "min_level": 0.25,
+        "seed": null
+      }
+    },
+    {
+      "id": "highs_gold_bubbles",
+      "type": "audio_bubbles",
+      "name": "Highs: Liquid Gold Micro-Bubbles",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "highs",
+      "color": "#FFB800",
+      "secondary_color": null,
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "expand_speed": 2.1,
+        "max_radius": 0.42,
+        "shell_width": 0.18,
+        "hollow": true,
+        "scatter_fans": true,
+        "max_bubbles": 10,
+        "spawn_rate": 0.65,
+        "min_level": 0.16,
+        "seed": null
+      }
+    }
+  ]
+}

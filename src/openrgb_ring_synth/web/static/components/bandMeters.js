@@ -51,7 +51,7 @@ export function createBandMeters(container, handlers) {
       const tuneBtn = document.createElement("button");
       tuneBtn.type = "button";
       tuneBtn.className = "btn btn--sm";
-      tuneBtn.textContent = expanded.has(band.id) ? "Hide" : "Tune";
+      tuneBtn.textContent = expanded.has(band.id) ? "Done" : "Adjust";
 
       right.append(levelVal, hitLamp, tuneBtn);
       top.append(nameWrap, right);
@@ -69,11 +69,11 @@ export function createBandMeters(container, handlers) {
         if (expanded.has(band.id)) {
           expanded.delete(band.id);
           tuneGrid.classList.add("hidden");
-          tuneBtn.textContent = "Tune";
+          tuneBtn.textContent = "Adjust";
         } else {
           expanded.add(band.id);
           tuneGrid.classList.remove("hidden");
-          tuneBtn.textContent = "Hide";
+          tuneBtn.textContent = "Done";
         }
       });
 
@@ -120,7 +120,7 @@ export function createBandMeters(container, handlers) {
         return { wrap, input, readout };
       };
 
-      const lowField = makeNumberField("Low Hz", Math.round(band.low_hz), 15, 12000, 5, " Hz", (val) => {
+      const lowField = makeNumberField("From", Math.round(band.low_hz), 15, 12000, 5, " Hz", (val) => {
         const highVal = parseFloat(highField.input.value);
         if (val < highVal) {
           hzEl.textContent = `${Math.round(val)}–${Math.round(highVal)} Hz`;
@@ -128,7 +128,7 @@ export function createBandMeters(container, handlers) {
         }
       });
 
-      const highField = makeNumberField("High Hz", Math.round(band.high_hz), 30, 20000, 10, " Hz", (val) => {
+      const highField = makeNumberField("To", Math.round(band.high_hz), 30, 20000, 10, " Hz", (val) => {
         const lowVal = parseFloat(lowField.input.value);
         if (val > lowVal) {
           hzEl.textContent = `${Math.round(lowVal)}–${Math.round(val)} Hz`;
@@ -141,7 +141,7 @@ export function createBandMeters(container, handlers) {
       });
 
       const threshField = makeNumberField(
-        "Threshold",
+        "Hit threshold",
         band.onset_threshold.toFixed(2),
         1.05,
         3.0,
@@ -151,7 +151,7 @@ export function createBandMeters(container, handlers) {
       );
 
       const coolField = makeNumberField(
-        "Cooldown",
+        "Retrigger gap",
         Math.round(band.cooldown_ms),
         10,
         400,
@@ -161,7 +161,7 @@ export function createBandMeters(container, handlers) {
       );
 
       const smoothField = makeNumberField(
-        "Smooth",
+        "Smoothing",
         band.smoothing.toFixed(2),
         0,
         0.95,

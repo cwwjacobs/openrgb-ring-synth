@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import array
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 import math
 import os
@@ -19,7 +19,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Final, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, runtime_checkable
 
 from openrgb_ring_synth.audio.dsp import (
     DEFAULT_FFT_SIZE,
@@ -149,6 +149,134 @@ def validate_monitor_device(device: str) -> str:
         f"Refusing non-monitor audio device {device!r}: only '{DEFAULT_MONITOR_DEVICE}' or "
         "an explicit '<sink>.monitor' output monitor source is allowed (never a microphone source)."
     )
+
+
+def _clean_monitor_label(description: str, device: str) -> str:
+    text = description.strip()
+    if text.lower().startswith("monitor of "):
+        text = text[len("Monitor of ") :].strip()
+    return text or device
+
+
+def parse_pactl_monitor_sources(
+    sources_text: str,
+    *,
+    default_sink: str | None = None,
+) -> list[dict[str, Any]]:
+    """Parse ``pactl list sources`` output into validated read-only monitor entries.
+
+    Microphone inputs (``Monitor of Sink: n/a`` or anything rejected by
+    ``validate_monitor_device``) are strictly excluded. Always returns
+    ``@DEFAULT_MONITOR@`` first.
+    """
+    entries: list[dict[str, Any]] = []
+    default_friendly: str | None = None
+    default_sink_clean = default_sink.strip() if isinstance(default_sink, str) else ""
+
+    blocks: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    for raw_line in sources_text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("Source #"):
+            if current is not None:
+                blocks.append(current)
+            current = {}
+            continue
+        if current is None or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.strip()
+        if key in ("Name", "Description", "State", "Monitor of Sink"):
+            current[key] = value.strip()
+    if current is not None:
+        blocks.append(current)
+
+    for block in blocks:
+        name = block.get("Name", "")
+        monitor_of = block.get("Monitor of Sink", "")
+        if not name or not monitor_of or monitor_of.lower() == "n/a":
+            continue
+        try:
+            validated = validate_monitor_device(name)
+        except (TypeError, ValueError):
+            continue
+        label = _clean_monitor_label(block.get("Description", ""), validated)
+        state = block.get("State", "UNKNOWN").upper()
+        is_default = bool(default_sink_clean) and (
+            monitor_of == default_sink_clean or validated == f"{default_sink_clean}.monitor"
+        )
+        if is_default:
+            default_friendly = label
+        entries.append(
+            {
+                "device": validated,
+                "label": label,
+                "state": state,
+                "is_default": is_default,
+            }
+        )
+
+    default_label = (
+        f"System Default Output ({default_friendly})"
+        if default_friendly
+        else "System Default Output"
+    )
+    result: list[dict[str, Any]] = [
+        {
+            "device": DEFAULT_MONITOR_DEVICE,
+            "label": default_label,
+            "state": "DEFAULT",
+            "is_default": True,
+        }
+    ]
+    result.extend(entries)
+    return result
+
+
+def list_monitor_sources(
+    *,
+    pactl_executable: str = "pactl",
+    timeout_s: float = 2.0,
+) -> list[dict[str, Any]]:
+    """Query PipeWire/PulseAudio for available read-only output sink monitor sources."""
+    exe = _validate_executable(pactl_executable, "pactl_executable")
+    timeout = _validate_positive_float(timeout_s, "timeout_s", exclusive_min=0.0, max_value=15.0)
+
+    default_sink: str | None = None
+    try:
+        info = subprocess.run(
+            [exe, "info"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if info.returncode == 0:
+            for line in info.stdout.splitlines():
+                if line.strip().startswith("Default Sink:"):
+                    default_sink = line.split(":", 1)[1].strip()
+                    break
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    try:
+        proc = subprocess.run(
+            [exe, "list", "sources"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return parse_pactl_monitor_sources(proc.stdout, default_sink=default_sink)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    return parse_pactl_monitor_sources("", default_sink=default_sink)
 
 
 def build_parec_command(
@@ -516,6 +644,8 @@ class PipeWireMonitorCapture:
         self._lock = threading.RLock()
         self._pipeline_lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._reconfigure_event = threading.Event()
+        self._wake_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._active_stream: PcmStream | None = None
 
@@ -545,7 +675,8 @@ class PipeWireMonitorCapture:
 
     def command(self) -> tuple[str, ...]:
         """Return the validated read-only monitor capture command tuple."""
-        cfg = self._config
+        with self._lock:
+            cfg = self._config
         return build_parec_command(
             device=cfg.device,
             sample_rate=cfg.sample_rate,
@@ -555,6 +686,32 @@ class PipeWireMonitorCapture:
             client_name=cfg.client_name,
             stream_name=cfg.stream_name,
         )
+
+    def set_device(self, device: str) -> str:
+        """Switch capture to another validated read-only output sink monitor source."""
+        validated = validate_monitor_device(device)
+        stream: PcmStream | None = None
+        with self._lock:
+            if self._config.device == validated:
+                return validated
+            self._config = replace(self._config, device=validated)
+            self._last_error = None
+            stream = self._active_stream
+            running = self._thread is not None and self._thread.is_alive()
+            if running:
+                self._reconfigure_event.set()
+                self._wake_event.set()
+
+        if stream is not None:
+            interrupt = getattr(stream, "interrupt", None)
+            try:
+                if callable(interrupt):
+                    interrupt()
+                else:
+                    stream.close()
+            except Exception:
+                pass
+        return validated
 
     def update_bands(self, bands: Sequence[BandConfig]) -> None:
         """Thread-safely update active frequency bands at runtime."""
@@ -589,6 +746,8 @@ class PipeWireMonitorCapture:
                 self._pending_samples = 0
                 self._analyzer.reset(keep_sequence=True)
             self._stop_event.clear()
+            self._reconfigure_event.clear()
+            self._wake_event.clear()
             self._state = CaptureState.STARTING
             self._last_error = None
             thread = threading.Thread(
@@ -602,6 +761,7 @@ class PipeWireMonitorCapture:
     def stop(self, timeout: float = 2.0) -> None:
         """Stop the background reader and terminate any child capture process cleanly."""
         self._stop_event.set()
+        self._wake_event.set()
         with self._lock:
             stream = self._active_stream
             thread = self._thread
@@ -760,20 +920,22 @@ class PipeWireMonitorCapture:
                 self._last_error = f"on_frame callback error: {exc}"
 
     def _wait_backoff(self, delay_s: float) -> None:
-        if self._stop_event.is_set():
+        if self._stop_event.is_set() or self._reconfigure_event.is_set():
             return
         if self._sleep_fn is not None:
             self._sleep_fn(delay_s)
         else:
-            self._stop_event.wait(delay_s)
+            self._wake_event.wait(delay_s)
 
     def _reader_loop(self) -> None:
         cfg = self._config
-        cmd = self.command()
         read_chunk_bytes = max(cfg.hop_bytes, 4096)
         backoff = cfg.reconnect_initial_delay_s
 
         while not self._stop_event.is_set():
+            self._reconfigure_event.clear()
+            self._wake_event.clear()
+            cmd = self.command()
             stream: PcmStream | None = None
             received_bytes = False
             try:
@@ -785,7 +947,7 @@ class PipeWireMonitorCapture:
                 last_activity_ts = float(self._clock())
                 wait_readable = getattr(stream, "wait_readable", None)
 
-                while not self._stop_event.is_set():
+                while not self._stop_event.is_set() and not self._reconfigure_event.is_set():
                     if callable(wait_readable):
                         if not wait_readable(cfg.read_timeout_s):
                             now = float(self._clock())
@@ -796,7 +958,7 @@ class PipeWireMonitorCapture:
 
                     chunk = stream.read(read_chunk_bytes)
                     if not chunk:
-                        if self._stop_event.is_set():
+                        if self._stop_event.is_set() or self._reconfigure_event.is_set():
                             break
                         raise EOFError("Audio monitor stream closed (EOF)")
 
@@ -812,9 +974,21 @@ class PipeWireMonitorCapture:
                     last_activity_ts = now
                     self.feed_pcm_bytes(chunk, timestamp=now, source_connected=True)
 
+                if self._reconfigure_event.is_set() and not self._stop_event.is_set():
+                    backoff = cfg.reconnect_initial_delay_s
+                    with self._pipeline_lock:
+                        self._residual.clear()
+                        self._ring.clear()
+                        self._pending_samples = 0
+                        self._analyzer.reset(keep_sequence=True)
+                    continue
+
             except Exception as exc:
                 if self._stop_event.is_set():
                     break
+                if self._reconfigure_event.is_set():
+                    backoff = cfg.reconnect_initial_delay_s
+                    continue
                 err_detail = ""
                 if stream is not None:
                     try:
@@ -862,5 +1036,7 @@ __all__ = [
     "SubprocessPcmStream",
     "build_parec_command",
     "decode_pcm_float32_to_mono",
+    "list_monitor_sources",
+    "parse_pactl_monitor_sources",
     "validate_monitor_device",
 ]

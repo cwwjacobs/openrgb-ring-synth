@@ -20,13 +20,13 @@
   --radius-pill: 999px;
 
   /* Layout density defaults (comfortable) */
-  --panel-pad: 16px;
-  --card-pad: 12px;
-  --rack-gap: 16px;
-  --control-h: 34px;
-  --font-size-base: 13.5px;
-  --font-size-sm: 12px;
-  --font-size-xs: 11px;
+  --panel-pad: 22px;
+  --card-pad: 16px;
+  --rack-gap: 20px;
+  --control-h: 42px;
+  --font-size-base: 17px;
+  --font-size-sm: 16px;
+  --font-size-xs: 15px;
 
   /* Motion */
   --transition-fast: 120ms ease;
@@ -147,11 +147,11 @@
 
 /* Compact Density Override */
 :root[data-density="compact"] {
-  --panel-pad: 11px;
-  --card-pad: 9px;
-  --rack-gap: 10px;
-  --control-h: 29px;
-  --font-size-base: 12.5px;
-  --font-size-sm: 11.5px;
-  --font-size-xs: 10.5px;
+  --panel-pad: 14px;
+  --card-pad: 11px;
+  --rack-gap: 12px;
+  --control-h: 36px;
+  --font-size-base: 15px;
+  --font-size-sm: 14px;
+  --font-size-xs: 13.5px;
 }

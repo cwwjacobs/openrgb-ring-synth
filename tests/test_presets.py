@@ -25,7 +25,10 @@ from openrgb_ring_synth.models import (
     RingZone,
     Topology,
 )
-from openrgb_ring_synth.topology.store import create_default_halo2_topology
+from openrgb_ring_synth.topology.store import (
+    create_default_halo2_topology,
+    create_multi_halo2_topology,
+)
 
 REPO_PRESETS_DIR = Path(__file__).resolve().parent.parent / "presets"
 
@@ -49,11 +52,34 @@ class TestStarterPresets:
         topo = create_default_halo2_topology()
 
         ids = store.list_ids()
-        assert ids == ("dual-counter-comet", "ice-comet-bass-flash", "ring-split-halo")
+        expected_builtin = {
+            "beat-relay-neon",
+            "cascade-aurora",
+            "crimson-pulse-vu",
+            "cyber-split-vu",
+            "dual-counter-comet",
+            "ice-comet-bass-flash",
+            "midnight-minimal",
+            "ring-split-halo",
+            "solid-clean-white",
+            "studio-vu-ice",
+            "warm-amber-chill",
+        }
+        assert expected_builtin.issubset(set(ids))
+        assert len(ids) >= 11
 
         presets = {preset.id: preset for preset in store.list_presets()}
+        topo5 = create_multi_halo2_topology(fan_count=5)
         for preset in presets.values():
-            assert check_preset_topology(preset, topo) == ()
+            warnings = check_preset_topology(preset, topo)
+            if preset.id == "ah06-prism":
+                # Original Prism dedicates one band to each of five independent groups.
+                assert len(warnings) == 4
+                for group in range(2, 6):
+                    assert any(f"group:halo2_fan_{group}" in w for w in warnings)
+            else:
+                assert warnings == ()
+            assert check_preset_topology(preset, topo5) == ()
 
         # 1) Ice Comet + Bass Flash: #38A6FF AudioComet + #39FF14 BandFlash (cap=0.55, replace).
         ice_bass = presets["ice-comet-bass-flash"]

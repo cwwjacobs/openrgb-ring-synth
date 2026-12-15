@@ -5,6 +5,8 @@
  * Works smoothly even when OpenRGB SDK is offline, and supports click-to-probe in Mapper mode.
  */
 
+import { fixtureLabel } from "./vocab.js";
+
 function logicalOrder(ring) {
   const indices = ring.led_indices || [];
   const n = indices.length;
@@ -42,7 +44,7 @@ export function createRingPreview(container, handlers) {
   const legend = document.createElement("div");
   legend.className = "ring-preview-legend";
   const legendLeft = document.createElement("span");
-  legendLeft.textContent = "Concentric dual-loop Halo² geometry (12 o'clock = logical 0)";
+  legendLeft.textContent = "";
   const legendRight = document.createElement("span");
   legendRight.className = "value-mono";
   legendRight.textContent = "";
@@ -98,9 +100,9 @@ export function createRingPreview(container, handlers) {
     const groups = groupZones(topology);
     if (groups.length === 0) {
       ctx.fillStyle = "#6c7f9c";
-      ctx.font = "13px system-ui, sans-serif";
+      ctx.font = "16px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("No RingZones mapped yet — add rings in Mapper panel", width / 2, height / 2);
+      ctx.fillText("No fans set up yet — add them under Patch", width / 2, height / 2);
       return;
     }
 
@@ -191,7 +193,7 @@ export function createRingPreview(container, handlers) {
 
             if (isMapper) {
               ctx.fillStyle = isProbed ? "#04080f" : "#9db1cc";
-              ctx.font = "bold 9px ui-monospace, monospace";
+              ctx.font = "bold 11px ui-monospace, monospace";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.fillText(String(ledIdx), x, y + 0.5);
@@ -236,15 +238,15 @@ export function createRingPreview(container, handlers) {
 
       // Group label
       ctx.fillStyle = "#8ea3c2";
-      ctx.font = "11px ui-monospace, monospace";
+      ctx.font = "14px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.fillText(group.groupName, cx, cellH * (row + 1) - 4);
+      ctx.fillText(fixtureLabel(group.groupName), cx, cellH * (row + 1) - 4);
     });
 
     legendRight.textContent = isMapper
-      ? "Mapper active: click any LED dot to probe"
-      : `${topology.rings.length} ring zone(s)`;
+      ? "Patch mode: click any LED to light it"
+      : `${new Set(topology.rings.map((r) => r.group)).size} fans · ${topology.rings.length} rings`;
   }
 
   canvas.addEventListener("click", (ev) => {

@@ -30,6 +30,7 @@ def test_cli_defaults_and_custom_flags(tmp_path: Path) -> None:
     assert defaults.audio_device == "@DEFAULT_MONITOR@"
     assert defaults.no_audio is False
     assert defaults.no_sdk is False
+    assert defaults.sdk_max_fps == pytest.approx(30.0)
 
     custom = parse_args(
         [
@@ -51,6 +52,8 @@ def test_cli_defaults_and_custom_flags(tmp_path: Path) -> None:
             "25",
             "--no-audio",
             "--no-sdk",
+            "--sdk-max-fps",
+            "24",
         ]
     )
     assert custom.host == "localhost"
@@ -61,6 +64,7 @@ def test_cli_defaults_and_custom_flags(tmp_path: Path) -> None:
     assert custom.telemetry_hz == pytest.approx(25.0)
     assert custom.no_audio is True
     assert custom.no_sdk is True
+    assert custom.sdk_max_fps == pytest.approx(24.0)
 
 
 @pytest.mark.parametrize(
@@ -78,6 +82,9 @@ def test_cli_defaults_and_custom_flags(tmp_path: Path) -> None:
         ["--audio-device", "bluez_input.00_11_22_33"],
         ["--telemetry-hz", "120"],
         ["--telemetry-hz", "0"],
+        ["--sdk-max-fps", "0"],
+        ["--sdk-max-fps", "500"],
+        ["--sdk-max-fps", "nan"],
     ],
 )
 def test_cli_rejects_unsafe_hosts_ports_and_mic_sources(bad_argv: list[str]) -> None:

@@ -16,7 +16,7 @@ from openrgb_ring_synth.models import (
     default_band_configs,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0b1"
 
 __all__ = [
     "AudioFrame",
