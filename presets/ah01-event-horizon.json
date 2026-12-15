@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "id": "ah01-event-horizon",
+  "name": "Event Horizon",
+  "description": "Violet bass glows beneath a white-hot core. Every kick winds a tangerine spiral around the rim. Tiny ice flecks catch the hats.",
+  "gamma": 1.38,
+  "master_brightness": 0.81,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 225.0,
+      "high_hz": 3600.0,
+      "gain": 1.16,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.52
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah01_00",
+      "type": "solid",
+      "name": "Violet gravity",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "sub_bass",
+      "color": "#7530FF",
+      "secondary_color": null,
+      "brightness_cap": 0.56,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.22,
+        "audio_reactivity": 1.0
+      }
+    },
+    {
+      "id": "ah01_01",
+      "type": "sparkle",
+      "name": "Treble dust",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "highs",
+      "color": "#9EDDFF",
+      "secondary_color": null,
+      "brightness_cap": 0.57,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.043,
+        "decay_ms": 115,
+        "min_level": 0.44,
+        "seed": 802
+      }
+    },
+    {
+      "id": "ah01_02",
+      "type": "radial_ripple",
+      "name": "Solar flare",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "kick",
+      "color": "#FF662B",
+      "secondary_color": "#FFF2BA",
+      "brightness_cap": 0.98,
+      "blend_mode": "replace",
+      "params": {
+        "duration_ms": 470,
+        "hub_ratio": 0.27,
+        "wave_width": 0.39,
+        "spread_mode": "spiral_out",
+        "max_ripples": 2,
+        "rotate_origin": false,
+        "level_trigger": 0.0
+      }
+    }
+  ]
+}

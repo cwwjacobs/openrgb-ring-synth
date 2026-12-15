@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "id": "canonical-drop",
+  "name": "Canonical Center Drop",
+  "description": "Always-alive Royal Purple sub-bass bed with Hot Pink hub drops rippling out as Cyan kick shockwaves and Liquid Gold hi-hat glints flowing right over the bass.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.05,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 135.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.25
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.15,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.22
+    }
+  ],
+  "layers": [
+    {
+      "id": "purple_bass_bed",
+      "type": "solid",
+      "name": "Royal Purple Sub-Bass Bed",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "sub_bass",
+      "color": "#7B1FFF",
+      "secondary_color": null,
+      "brightness_cap": 0.5,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.42,
+        "audio_reactivity": 0.58
+      }
+    },
+    {
+      "id": "mids_pink_streak",
+      "type": "audio_comet",
+      "name": "Hot Pink Mids Flow",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#FF1493",
+      "secondary_color": null,
+      "brightness_cap": 0.85,
+      "blend_mode": "replace",
+      "params": {
+        "base_speed": 0.26,
+        "direction": 1,
+        "comet_count": 1,
+        "tail_length": 0.24,
+        "head_width": 0.85,
+        "spawn_on_hit": false,
+        "max_spawned": 2,
+        "spawn_speed": 1.0,
+        "spawn_revolutions": 1.0,
+        "speed_kick": 0.6,
+        "speed_drag": 4.2,
+        "tail_punch": 0.2,
+        "flip_on_hit": false
+      }
+    },
+    {
+      "id": "kick_center_drop",
+      "type": "radial_ripple",
+      "name": "Hot Pink Hub -> Cyan Kick Ripple",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "kick",
+      "color": "#00E5FF",
+      "secondary_color": "#FF1493",
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "duration_ms": 420.0,
+        "hub_ratio": 0.3,
+        "wave_width": 0.28,
+        "spread_mode": "dual_wave",
+        "max_ripples": 4,
+        "rotate_origin": true,
+        "level_trigger": 0.0
+      }
+    },
+    {
+      "id": "gold_highs_glint",
+      "type": "sparkle",
+      "name": "Liquid Gold Highs Glints",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "highs",
+      "color": "#FFB800",
+      "secondary_color": null,
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.25,
+        "decay_ms": 95.0,
+        "min_level": 0.16,
+        "seed": null
+      }
+    }
+  ]
+}

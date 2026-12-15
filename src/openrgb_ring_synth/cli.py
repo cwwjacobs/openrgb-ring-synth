@@ -16,6 +16,7 @@ from openrgb_ring_synth.audio.capture import (
 )
 from openrgb_ring_synth.engine import (
     DEFAULT_PRESETS_DIR,
+    DEFAULT_SESSION_PATH,
     DEFAULT_TOPOLOGY_PATH,
     RingSynthEngine,
 )
@@ -65,6 +66,21 @@ def _telemetry_hz_type(value: str) -> float:
     if not (1.0 <= hz <= 60.0):
         raise argparse.ArgumentTypeError(f"telemetry-hz must be between 1.0 and 60.0, got {hz}")
     return hz
+
+
+# Measured 2026-12-13: OpenRGB + ASUS PRIME B550M-A WIFI II ARGB header (120 LEDs) applies
+# ~38 zone frames/s; 30 leaves headroom so no server-side backlog accumulates.
+DEFAULT_SDK_MAX_FPS = 30.0
+
+
+def _sdk_max_fps_type(value: str) -> float:
+    try:
+        fps = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Invalid SDK max fps {value!r}") from exc
+    if not (1.0 <= fps <= 240.0):
+        raise argparse.ArgumentTypeError(f"sdk-max-fps must be between 1 and 240, got {fps}")
+    return fps
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -118,6 +134,15 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Path to fan ring topology JSON file (default: {DEFAULT_TOPOLOGY_PATH}).",
     )
     parser.add_argument(
+        "--session",
+        type=Path,
+        default=None,
+        help=(
+            f"Optional path to session state JSON file (default: session.json alongside --topology, "
+            f"e.g. {DEFAULT_SESSION_PATH})."
+        ),
+    )
+    parser.add_argument(
         "--audio-device",
         type=_monitor_device_type,
         default=DEFAULT_MONITOR_DEVICE,
@@ -131,6 +156,15 @@ def build_parser() -> argparse.ArgumentParser:
         type=_telemetry_hz_type,
         default=30.0,
         help="WebSocket telemetry broadcast rate in Hz (1..60, default: 30.0).",
+    )
+    parser.add_argument(
+        "--sdk-max-fps",
+        type=_sdk_max_fps_type,
+        default=DEFAULT_SDK_MAX_FPS,
+        help=(
+            f"Maximum LED frames per second sent to OpenRGB (1..240, default: {DEFAULT_SDK_MAX_FPS:g}). "
+            "Sending faster than the hardware applies frames makes LEDs lag further and further behind."
+        ),
     )
     parser.add_argument(
         "--no-audio",
@@ -155,16 +189,27 @@ def create_runtime(args: argparse.Namespace) -> tuple[RingSynthEngine, LocalWebS
     validate_localhost_host(args.openrgb_host)
     validate_monitor_device(args.audio_device)
 
-    audio_config = CaptureConfig(device=args.audio_device)
+    session_path = (
+        args.session
+        if getattr(args, "session", None) is not None
+        else Path(args.topology).parent / "session.json"
+    )
+    audio_config = (
+        None
+        if args.audio_device == DEFAULT_MONITOR_DEVICE
+        else CaptureConfig(device=args.audio_device)
+    )
     engine = RingSynthEngine(
         topology_path=args.topology,
         presets_dir=args.presets_dir,
+        session_path=session_path,
         initial_preset=args.preset,
         enable_audio=not args.no_audio,
         audio_config=audio_config,
         enable_sdk=not args.no_sdk,
         openrgb_host=args.openrgb_host,
         openrgb_port=args.openrgb_port,
+        sdk_max_fps=args.sdk_max_fps,
     )
     server = LocalWebServer(
         engine,
@@ -198,10 +243,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         engine.start()
         server.start()
+        active_audio_dev = (
+            "off"
+            if args.no_audio
+            else (
+                getattr(engine.audio_capture.config, "device", args.audio_device)
+                if engine.audio_capture is not None and hasattr(engine.audio_capture, "config")
+                else args.audio_device
+            )
+        )
         print(
             f"openrgb-ring-synth listening on {server.url} "
             f"(ws: {server.ws_url}, preset: {engine.preset.id}, "
-            f"audio: {'off' if args.no_audio else args.audio_device}, "
+            f"audio: {active_audio_dev}, "
             f"sdk: {'off' if args.no_sdk else f'{args.openrgb_host}:{args.openrgb_port}'})",
             flush=True,
         )

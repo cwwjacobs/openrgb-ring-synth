@@ -24,3 +24,11 @@ runtime/
 *.swp
 *.swo
 *~
+
+# Local profiles, diagnostics and launch state
+profile/
+*.pid
+*.log
+*.lock
+.env
+.env.*

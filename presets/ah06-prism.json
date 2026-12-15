@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "id": "ah06-prism",
+  "name": "Prism",
+  "description": "Five fans form a spectrum from deep red bass through orange, lime and turquoise to violet treble. Each fan measures a different band.",
+  "gamma": 1.34,
+  "master_brightness": 0.76,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Low mids",
+      "low_hz": 225.0,
+      "high_hz": 950.0,
+      "gain": 1.2,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.5
+    },
+    {
+      "id": "presence",
+      "name": "Presence",
+      "low_hz": 950.0,
+      "high_hz": 3600.0,
+      "gain": 1.3,
+      "onset_threshold": 1.55,
+      "cooldown_ms": 135.0,
+      "smoothing": 0.45
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah06_00",
+      "type": "vu_arc",
+      "name": "Sub",
+      "enabled": true,
+      "zone_id": "group:halo2_fan_1",
+      "band_id": "sub_bass",
+      "color": "#FF1843",
+      "secondary_color": "#FF9EAE",
+      "brightness_cap": 0.92,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.91,
+        "floor_level": 0.06,
+        "peak_hold_ms": 155,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    },
+    {
+      "id": "ah06_01",
+      "type": "vu_arc",
+      "name": "Punch",
+      "enabled": true,
+      "zone_id": "group:halo2_fan_2",
+      "band_id": "kick",
+      "color": "#FF750D",
+      "secondary_color": "#FFD273",
+      "brightness_cap": 0.9,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.91,
+        "floor_level": 0.06,
+        "peak_hold_ms": 155,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    },
+    {
+      "id": "ah06_02",
+      "type": "vu_arc",
+      "name": "Body",
+      "enabled": true,
+      "zone_id": "group:halo2_fan_3",
+      "band_id": "mids",
+      "color": "#B7F52C",
+      "secondary_color": "#EEFFA0",
+      "brightness_cap": 0.7,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.91,
+        "floor_level": 0.06,
+        "peak_hold_ms": 155,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    },
+    {
+      "id": "ah06_03",
+      "type": "vu_arc",
+      "name": "Presence",
+      "enabled": true,
+      "zone_id": "group:halo2_fan_4",
+      "band_id": "presence",
+      "color": "#00EDD0",
+      "secondary_color": "#ABFFF7",
+      "brightness_cap": 0.79,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.91,
+        "floor_level": 0.06,
+        "peak_hold_ms": 155,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    },
+    {
+      "id": "ah06_04",
+      "type": "vu_arc",
+      "name": "Air",
+      "enabled": true,
+      "zone_id": "group:halo2_fan_5",
+      "band_id": "highs",
+      "color": "#9D49FF",
+      "secondary_color": "#EAC4FF",
+      "brightness_cap": 0.94,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.91,
+        "floor_level": 0.06,
+        "peak_hold_ms": 155,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    }
+  ]
+}

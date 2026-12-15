@@ -393,6 +393,150 @@ def test_mapper_mode_probes_topology_save_and_resume_live(tmp_path: Path) -> Non
         sdk.disconnect()
 
 
+def test_mapper_blocks_probe_paints_distinct_fan_colors_on_preview_and_sdk(tmp_path: Path) -> None:
+    """"Find my fans" blocks probe paints each LED block a distinct color on preview + SDK."""
+    presets_dir = _copy_starter_presets(tmp_path / "presets")
+    topo = create_default_halo2_topology(total_leds=24)
+
+    with MockOpenRGBServer(controllers=[make_default_asus_controller(addressable_leds=24)]) as server:
+        sdk = OpenRGBClient(host="127.0.0.1", port=server.port)
+        engine = RingSynthEngine(
+            topology=topo,
+            topology_path=tmp_path / "runtime" / "topology.json",
+            presets_dir=presets_dir,
+            enable_audio=False,
+            sdk_client=sdk,
+        )
+
+        # Default palette: blocks of 8 -> red, green, blue.
+        res = engine.probe_mapper(mode="blocks", block_size=8)
+        _wait_sdk_updates(server, 2)  # Direct mode switch + probe frame
+        assert engine.mode is EngineMode.MAPPER
+        assert res["probe_kind"] == "blocks"
+        assert res["block_size"] == 8
+        assert res["block_colors"][:3] == ["#FF0000", "#00FF00", "#0000FF"]
+        assert res["sdk_pushed"] is True
+        assert res["preview_colors"][0:8] == ["#FF0000"] * 8
+        assert res["preview_colors"][8:16] == ["#00FF00"] * 8
+        assert res["preview_colors"][16:24] == ["#0000FF"] * 8
+        zone = server.get_zone_colors(0, 1)
+        assert zone[0] == RgbColor(255, 0, 0)
+        assert zone[8] == RgbColor(0, 255, 0)
+        assert zone[23] == RgbColor(0, 0, 255)
+
+        # Custom colors cycle when blocks outnumber colors; animation stays paused.
+        res2 = engine.probe_mapper(mode="blocks", block_size=6, block_colors=["#FFFFFF", "#000000"])
+        assert res2["preview_colors"][0] == "#FFFFFF"
+        assert res2["preview_colors"][6] == "#000000"
+        assert res2["preview_colors"][12] == "#FFFFFF"
+        paused = engine.step(0.1)
+        assert paused.preview_colors[12] == WHITE
+
+        for bad in (
+            {"block_size": 0},
+            {"block_size": 25},
+            {"block_colors": []},
+            {"block_colors": "#FF0000"},
+        ):
+            with pytest.raises(ValueError):
+                engine.probe_mapper(mode="blocks", **bad)
+
+        engine.exit_mapper()
+        assert engine.mode is EngineMode.LIVE
+        sdk.disconnect()
+
+
+def test_sdk_max_fps_caps_live_pushes_latest_frame_wins(tmp_path: Path) -> None:
+    """LIVE rendering at 60 fps pushes at most `sdk_max_fps` frames/s to OpenRGB (no backlog)."""
+    presets_dir = _copy_starter_presets(tmp_path / "presets")
+    topo = create_default_halo2_topology(total_leds=24)
+    fake_now = [100.0]
+
+    with MockOpenRGBServer(controllers=[make_default_asus_controller(addressable_leds=24)]) as server:
+        sdk = OpenRGBClient(host="127.0.0.1", port=server.port)
+        engine = RingSynthEngine(
+            topology=topo,
+            topology_path=tmp_path / "topology.json",
+            presets_dir=presets_dir,
+            enable_audio=False,
+            sdk_client=sdk,
+            clock=lambda: fake_now[0],
+            sdk_max_fps=30.0,
+        )
+        # 60 render steps over one simulated second (1/60 s apart, +/-0.5 ms jitter).
+        for i in range(60):
+            fake_now[0] = 100.0 + i / 60.0 + (0.0005 if i % 2 else -0.0005)
+            engine.step(1.0 / 60.0)
+        pushed = engine.get_state()["sdk_frames_pushed"]
+        assert 28 <= pushed <= 31, pushed
+
+        # Without a cap every rendered frame is pushed.
+        uncapped = RingSynthEngine(
+            topology=topo,
+            topology_path=tmp_path / "topology2.json",
+            presets_dir=presets_dir,
+            enable_audio=False,
+            sdk_client=sdk,
+            clock=lambda: fake_now[0],
+        )
+        for i in range(10):
+            fake_now[0] = 200.0 + i / 60.0
+            uncapped.step(1.0 / 60.0)
+        assert uncapped.get_state()["sdk_frames_pushed"] == 10
+
+        with pytest.raises(ValueError):
+            RingSynthEngine(
+                topology=topo,
+                topology_path=tmp_path / "t3.json",
+                presets_dir=presets_dir,
+                enable_audio=False,
+                enable_sdk=False,
+                sdk_max_fps=0.0,
+            )
+        sdk.disconnect()
+
+
+def test_telemetry_never_blocks_on_sdk_client_io_lock(tmp_path: Path) -> None:
+    """A slow OpenRGB reply (client lock held across socket I/O) must not stall UI telemetry/state."""
+    presets_dir = _copy_starter_presets(tmp_path / "presets")
+    topo = create_default_halo2_topology(total_leds=24)
+
+    with MockOpenRGBServer(controllers=[make_default_asus_controller(addressable_leds=24)]) as server:
+        sdk = OpenRGBClient(host="127.0.0.1", port=server.port)
+        engine = RingSynthEngine(
+            topology=topo,
+            topology_path=tmp_path / "topology.json",
+            presets_dir=presets_dir,
+            enable_audio=False,
+            sdk_client=sdk,
+        )
+        engine.step(1.0 / 60.0)
+
+        holding = threading.Event()
+        release = threading.Event()
+
+        def hold_client_lock() -> None:
+            with sdk._lock:  # simulates a request blocked on a slow OpenRGB reply
+                holding.set()
+                release.wait(timeout=5.0)
+
+        holder = threading.Thread(target=hold_client_lock, daemon=True)
+        holder.start()
+        assert holding.wait(timeout=2.0)
+        try:
+            started = time.monotonic()
+            telemetry = engine.get_telemetry()
+            state = engine.get_state()
+            elapsed = time.monotonic() - started
+            assert elapsed < 0.5, f"telemetry/state blocked {elapsed:.2f}s on SDK client lock"
+            assert telemetry["sdk"]["connected"] is True
+            assert state["sdk"]["enabled"] is True
+        finally:
+            release.set()
+            holder.join(timeout=2.0)
+        sdk.disconnect()
+
+
 def test_engine_live_mutations_presets_layers_bands_and_clean_lifecycle(tmp_path: Path) -> None:
     """Verify blackout, brightness/gamma/fps, band sync, layer CRUD, preset CRUD, and zero leaked threads."""
     presets_dir = _copy_starter_presets(tmp_path / "presets")

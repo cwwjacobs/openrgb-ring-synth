@@ -156,18 +156,56 @@ def trailing_distance(
     return raw if raw >= 0.0 else math.inf
 
 
+def _resolve_role_rings(topology: Topology, role: str) -> tuple[RingZone, ...]:
+    """Resolve all inner-hub or outer-halo rings across single-fan or multi-fan topologies."""
+    suffix = f"_{role}"
+    exact_id = f"{role}_ring"
+    named = tuple(
+        ring for ring in topology.rings if ring.id == exact_id or ring.id.endswith(suffix)
+    )
+    if named:
+        return named
+
+    # Fallback: for multi-ring fan groups without _inner/_outer IDs, pick smallest/largest ring.
+    by_group: dict[str, list[RingZone]] = {}
+    for ring in topology.rings:
+        if ring.group:
+            by_group.setdefault(ring.group, []).append(ring)
+
+    picked: list[RingZone] = []
+    for group_rings in by_group.values():
+        if len(group_rings) < 2:
+            continue
+        if role == "inner":
+            picked.append(min(group_rings, key=lambda r: len(r.led_indices)))
+        else:
+            picked.append(max(group_rings, key=lambda r: len(r.led_indices)))
+
+    if not picked:
+        raise KeyError(f"No RingZone found for role:{role}")
+    return tuple(picked)
+
+
 def resolve_zone_rings(topology: Topology, zone_id: str) -> tuple[RingZone, ...]:
     """Resolve a layer's `zone_id` into its target `RingZone` tuple.
 
     Supported selectors:
     - `"all"`: every mapped `RingZone` in `topology.rings`.
+    - `"role:inner"` / `"inner_rings"`: all inner hub rings across all fans.
+    - `"role:outer"` / `"outer_rings"`: all outer halo rings across all fans.
     - `"group:<group_name>"`: every `RingZone` belonging to `<group_name>`.
-    - `<ring_id>`: the single `RingZone` matching `ring.id`.
+    - `<ring_id>`: exact `RingZone` matching `ring.id` (with automatic multi-fan
+      role aliasing for legacy `"inner_ring"` / `"outer_ring"` when `*_inner` /
+      `*_outer` rings exist).
     """
     if not isinstance(zone_id, str) or not zone_id.strip():
         raise ValueError("zone_id must be a non-empty string")
     if zone_id == "all":
         return topology.rings
+    if zone_id in ("role:inner", "inner_rings"):
+        return _resolve_role_rings(topology, "inner")
+    if zone_id in ("role:outer", "outer_rings"):
+        return _resolve_role_rings(topology, "outer")
     if zone_id.startswith("group:"):
         group_name = zone_id[len("group:") :]
         if not group_name:
@@ -176,7 +214,18 @@ def resolve_zone_rings(topology: Topology, zone_id: str) -> tuple[RingZone, ...]
         if not matches:
             raise KeyError(f"No RingZone found for group {group_name!r}")
         return matches
-    return (topology.get_ring(zone_id),)
+    try:
+        return (topology.get_ring(zone_id),)
+    except KeyError:
+        if zone_id == "inner_ring":
+            aliased = tuple(ring for ring in topology.rings if ring.id.endswith("_inner"))
+            if aliased:
+                return aliased
+        elif zone_id == "outer_ring":
+            aliased = tuple(ring for ring in topology.rings if ring.id.endswith("_outer"))
+            if aliased:
+                return aliased
+        raise
 
 
 def resolve_zone_leds(

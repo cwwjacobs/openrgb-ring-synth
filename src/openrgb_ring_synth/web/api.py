@@ -107,8 +107,10 @@ class ApiRouter:
                 return self._handle_layers(verb, tail, raw_body)
             if resource == "bands":
                 return self._handle_bands(verb, tail, raw_body)
-            if resource == "topology" and not tail:
-                return self._handle_topology(verb, raw_body)
+            if resource == "audio":
+                return self._handle_audio(verb, tail, raw_body)
+            if resource == "topology":
+                return self._handle_topology(verb, tail, raw_body)
             if resource == "mapper":
                 return self._handle_mapper(verb, tail, raw_body)
             return _err(404, "not_found", f"Unknown API endpoint: {path}")
@@ -364,10 +366,66 @@ class ApiRouter:
         return _err(404, "not_found", f"Unknown bands route: /api/v1/bands/{'/'.join(tail)}")
 
     # ------------------------------------------------------------------
+    # Audio Sink Monitor Sources & Device Selection
+    # ------------------------------------------------------------------
+
+    def _handle_audio(self, verb: str, tail: list[str], raw_body: bytes) -> ApiResponse:
+        if not tail:
+            if verb != "PATCH":
+                return _err(405, "method_not_allowed", f"Method {verb} not allowed", headers={"Allow": "PATCH"})
+            payload = _require_json_object(_parse_json_body(raw_body))
+            unknown = sorted(set(payload.keys()) - {"device"})
+            if unknown:
+                raise ValueError(f"Unknown audio patch field(s): {', '.join(unknown)}")
+            if "device" not in payload:
+                raise ValueError("PATCH /api/v1/audio requires 'device'")
+            audio_status = self._engine.set_audio_device(payload["device"])
+            return _ok({"audio": audio_status, "state": self._engine.get_state()})
+
+        if len(tail) == 1 and tail[0] == "sources":
+            if verb != "GET":
+                return _err(405, "method_not_allowed", f"Method {verb} not allowed", headers={"Allow": "GET"})
+            sources = self._engine.list_audio_sources()
+            audio_status = self._engine.get_telemetry()["audio"]
+            return _ok(
+                {
+                    "sources": sources,
+                    "current_device": audio_status.get("device"),
+                    "audio": audio_status,
+                }
+            )
+
+        return _err(404, "not_found", f"Unknown audio route: /api/v1/audio/{'/'.join(tail)}")
+
+    # ------------------------------------------------------------------
     # Topology & Interactive LED Mapper
     # ------------------------------------------------------------------
 
-    def _handle_topology(self, verb: str, raw_body: bytes) -> ApiResponse:
+    def _handle_topology(self, verb: str, tail: list[str], raw_body: bytes) -> ApiResponse:
+        if len(tail) == 1 and tail[0] == "halo2":
+            if verb != "POST":
+                return _err(405, "method_not_allowed", f"Method {verb} not allowed", headers={"Allow": "POST"})
+            payload = _require_json_object(_parse_json_body(raw_body))
+            unknown = sorted(
+                set(payload.keys()) - {"fan_count", "controller_name", "zone_index", "total_leds", "persist"}
+            )
+            if unknown:
+                raise ValueError(f"Unknown halo2 layout field(s): {', '.join(unknown)}")
+            if "fan_count" not in payload:
+                raise ValueError("POST /api/v1/topology/halo2 requires 'fan_count'")
+            saved = self._engine.apply_halo2_layout(
+                payload["fan_count"],
+                controller_name=payload.get("controller_name"),
+                zone_index=payload.get("zone_index"),
+                total_leds=payload.get("total_leds"),
+                persist=payload.get("persist", True),
+            )
+            warnings = list(check_preset_topology(self._engine.preset, saved))
+            return _ok({"topology": saved.to_dict(), "warnings": warnings})
+
+        if tail:
+            return _err(404, "not_found", f"Unknown topology route: /api/v1/topology/{'/'.join(tail)}")
+
         if verb == "GET":
             topo = self._engine.topology
             warnings = list(check_preset_topology(self._engine.preset, topo))
@@ -406,7 +464,7 @@ class ApiRouter:
                 elif "ring_id" in payload:
                     mode = "ring"
                 else:
-                    raise ValueError("mapper/probe requires 'mode' (single, range, indices, ring, clear)")
+                    raise ValueError("mapper/probe requires 'mode' (single, range, indices, ring, blocks, clear)")
 
             led_index = payload.get("led_index", payload.get("led_idx"))
             start_index = payload.get("start_index", payload.get("start_idx"))
@@ -415,6 +473,8 @@ class ApiRouter:
             ring_id = payload.get("ring_id")
             color = payload.get("color", WHITE)
             background = payload.get("background", BLACK)
+            block_size = payload.get("block_size")
+            block_colors = payload.get("block_colors")
 
             probe_result = self._engine.probe_mapper(
                 mode=mode,
@@ -425,6 +485,8 @@ class ApiRouter:
                 ring_id=ring_id,
                 color=color,
                 background=background,
+                block_size=block_size,
+                block_colors=block_colors,
             )
             return _ok({"mapper": probe_result})
 

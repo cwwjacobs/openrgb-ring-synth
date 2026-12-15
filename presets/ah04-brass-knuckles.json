@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "id": "ah04-brass-knuckles",
+  "name": "Brass Knuckles",
+  "description": "Amber bass arcs rise from six o\u2019clock. Each kick flips the red teeth in the hub. Champagne markers hang at the peaks.",
+  "gamma": 1.35,
+  "master_brightness": 0.8,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 225.0,
+      "high_hz": 3600.0,
+      "gain": 1.16,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.52
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah04_00",
+      "type": "vu_arc",
+      "name": "Brass",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "sub_bass",
+      "color": "#FF9A14",
+      "secondary_color": "#FFE9AE",
+      "brightness_cap": 0.87,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 0.82,
+        "floor_level": 0.05,
+        "peak_hold_ms": 175,
+        "peak_decay": 1.8,
+        "origin_offset": 0.5
+      }
+    },
+    {
+      "id": "ah04_01",
+      "type": "band_flash",
+      "name": "Ratchet",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "kick",
+      "color": "#FF2320",
+      "secondary_color": null,
+      "brightness_cap": 0.97,
+      "blend_mode": "replace",
+      "params": {
+        "hold_ms": 48,
+        "decay_ms": 196,
+        "decay_curve": 1.16,
+        "trigger_level": 0,
+        "pattern": "alternating",
+        "velocity_scale": false
+      }
+    }
+  ]
+}

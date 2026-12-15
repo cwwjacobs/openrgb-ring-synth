@@ -198,17 +198,20 @@ class LocalWebServer:
                 extra_headers: dict[str, str] | None = None,
                 head_only: bool = False,
             ) -> None:
-                self.send_response(status)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Connection", "close")
-                if extra_headers:
-                    for key, value in extra_headers.items():
-                        self.send_header(key, value)
-                self.end_headers()
-                if not head_only and body:
-                    self.wfile.write(body)
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Connection", "close")
+                    if extra_headers:
+                        for key, value in extra_headers.items():
+                            self.send_header(key, value)
+                    self.end_headers()
+                    if not head_only and body:
+                        self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
                 self.close_connection = True
 
             def _send_api_response(self, resp: ApiResponse, *, head_only: bool = False) -> None:
@@ -267,7 +270,11 @@ class LocalWebServer:
                     )
                     return
 
-                self.connection.sendall(build_handshake_response(accept_key))
+                try:
+                    self.connection.sendall(build_handshake_response(accept_key))
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    self.close_connection = True
+                    return
                 self.close_connection = True
                 current = threading.current_thread()
                 owner._register_ws_thread(current)

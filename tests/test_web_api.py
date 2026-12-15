@@ -371,6 +371,22 @@ def test_full_rest_api_endpoints_and_error_semantics(tmp_path: Path) -> None:
         assert probe["mapper"]["highlighted_indices"] == [3]
         assert probe["mapper"]["preview_colors"][3] == "#00FFCC"
 
+        status, _, blocks = _http_json(
+            p,
+            "POST",
+            "/api/v1/mapper/probe",
+            {"mode": "blocks", "block_size": 4, "block_colors": ["#FF0000", "#00FF00"]},
+        )
+        assert status == 200
+        assert blocks["mapper"]["probe_kind"] == "blocks"
+        assert blocks["mapper"]["block_size"] == 4
+        assert blocks["mapper"]["preview_colors"][:8] == ["#FF0000"] * 4 + ["#00FF00"] * 4
+
+        status, _, bad_blocks = _http_json(
+            p, "POST", "/api/v1/mapper/probe", {"mode": "blocks", "block_size": 0}
+        )
+        assert status == 400
+
         status, _, exited = _http_json(p, "POST", "/api/v1/mapper/exit")
         assert status == 200
         assert exited["mode"] == "live"

@@ -153,14 +153,29 @@ class TestBaseContractsAndRegistry:
 
     def test_default_registry_and_custom_plugin_registration(self) -> None:
         registry = create_default_registry()
-        assert registry.list_types() == ("audio_comet", "band_flash", "solid", "sparkle")
+        assert registry.list_types() == (
+            "audio_bubbles",
+            "audio_comet",
+            "band_flash",
+            "fan_bounce",
+            "fan_wave",
+            "radial_ripple",
+            "solid",
+            "sparkle",
+            "vu_arc",
+        )
 
         descriptors = registry.describe_all()
-        assert len(descriptors) == 4
+        assert len(descriptors) == 9
         by_type = {d["layer_type"]: d for d in descriptors}
         assert "base_speed" in {p["name"] for p in by_type["audio_comet"]["params"]}
         assert "hold_ms" in {p["name"] for p in by_type["band_flash"]["params"]}
         assert "density" in {p["name"] for p in by_type["sparkle"]["params"]}
+        assert "peak_hold_ms" in {p["name"] for p in by_type["vu_arc"]["params"]}
+        assert "wavelength" in {p["name"] for p in by_type["fan_wave"]["params"]}
+        assert "trail_decay_ms" in {p["name"] for p in by_type["fan_bounce"]["params"]}
+        assert "duration_ms" in {p["name"] for p in by_type["radial_ripple"]["params"]}
+        assert "expand_speed" in {p["name"] for p in by_type["audio_bubbles"]["params"]}
 
         class PulsePinLayer(EffectLayer):
             layer_type = "pulse_pin"

@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson(url, options = {}) {
+export async function requestJson(url, options = {}) {
   const headers = { ...(options.headers || {}) };
   let body = options.body;
   if (body !== undefined && typeof body !== "string") {

@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "id": "ah03-night-swim",
+  "name": "Night Swim",
+  "description": "A slow indigo tide rolls through all five fans. Voices raise sea-glass arcs and bass sends light through the hubs.",
+  "gamma": 1.42,
+  "master_brightness": 0.74,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub bass",
+      "low_hz": 20.0,
+      "high_hz": 82.0,
+      "gain": 1.12,
+      "onset_threshold": 1.54,
+      "cooldown_ms": 185.0,
+      "smoothing": 0.54
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "low_hz": 82.0,
+      "high_hz": 225.0,
+      "gain": 1.22,
+      "onset_threshold": 1.62,
+      "cooldown_ms": 175.0,
+      "smoothing": 0.32
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 225.0,
+      "high_hz": 3600.0,
+      "gain": 1.16,
+      "onset_threshold": 1.6,
+      "cooldown_ms": 155.0,
+      "smoothing": 0.52
+    },
+    {
+      "id": "highs",
+      "name": "Highs",
+      "low_hz": 3600.0,
+      "high_hz": 16000.0,
+      "gain": 1.38,
+      "onset_threshold": 1.65,
+      "cooldown_ms": 115.0,
+      "smoothing": 0.34
+    }
+  ],
+  "layers": [
+    {
+      "id": "ah03_00",
+      "type": "fan_wave",
+      "name": "Deep current",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#304CFF",
+      "secondary_color": null,
+      "brightness_cap": 0.56,
+      "blend_mode": "replace",
+      "params": {
+        "speed": 0.105,
+        "direction": -1,
+        "wavelength": 1.35,
+        "min_brightness": 0.3,
+        "audio_boost": 0.63,
+        "phase_mode": "per_fan"
+      }
+    },
+    {
+      "id": "ah03_01",
+      "type": "solid",
+      "name": "Lagoon",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "sub_bass",
+      "color": "#00E8BC",
+      "secondary_color": null,
+      "brightness_cap": 0.74,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.19,
+        "audio_reactivity": 1.0
+      }
+    },
+    {
+      "id": "ah03_02",
+      "type": "audio_bubbles",
+      "name": "Foam",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#19FFD0",
+      "secondary_color": "#91FAFF",
+      "brightness_cap": 0.86,
+      "blend_mode": "replace",
+      "params": {
+        "expand_speed": 0.84,
+        "max_radius": 0.79,
+        "shell_width": 0.27,
+        "hollow": true,
+        "scatter_fans": false,
+        "max_bubbles": 3,
+        "spawn_rate": 0.11,
+        "min_level": 0.53,
+        "seed": 331
+      }
+    }
+  ]
+}

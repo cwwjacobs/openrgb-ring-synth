@@ -170,40 +170,37 @@ class OpenRGBClient:
         self._reconnect_failures: int = 0
         self._next_reconnect_at: float = 0.0
 
+    # Status properties are lock-free snapshot reads (single attribute loads are atomic).
+    # They must never wait on `_lock`, which is held across socket I/O: a slow OpenRGB reply
+    # would otherwise stall every caller that only wants to *display* connection status.
+
     @property
     def is_connected(self) -> bool:
-        with self._lock:
-            return self._sock is not None and self._state == ConnectionState.CONNECTED
+        return self._sock is not None and self._state == ConnectionState.CONNECTED
 
     @property
     def connection_state(self) -> ConnectionState:
-        with self._lock:
-            return self._state
+        return self._state
 
     @property
     def protocol_version(self) -> int:
-        with self._lock:
-            return self._protocol_version
+        return self._protocol_version
 
     @property
     def last_error(self) -> str | None:
-        with self._lock:
-            return self._last_error
+        return self._last_error
 
     @property
     def controllers(self) -> tuple[ControllerData, ...]:
-        with self._lock:
-            return tuple(self._controllers)
+        return tuple(self._controllers)
 
     @property
     def device_list_updates(self) -> int:
-        with self._lock:
-            return self._device_list_updates
+        return self._device_list_updates
 
     @property
     def next_reconnect_at(self) -> float:
-        with self._lock:
-            return self._next_reconnect_at
+        return self._next_reconnect_at
 
     def __enter__(self) -> OpenRGBClient:
         self.connect()

@@ -15,8 +15,11 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
+import json
 import math
+import os
 from pathlib import Path
+import tempfile
 import threading
 import time
 from typing import Any
@@ -26,6 +29,8 @@ from openrgb_ring_synth.audio.capture import (
     CaptureState,
     PcmStream,
     PipeWireMonitorCapture,
+    list_monitor_sources,
+    validate_monitor_device,
 )
 from openrgb_ring_synth.compositor.base import require_bool, require_float, require_int
 from openrgb_ring_synth.compositor.engine import CompositedFrame, ZeroBleedCompositor
@@ -54,14 +59,32 @@ from openrgb_ring_synth.sdk.protocol import DEFAULT_HOST, DEFAULT_PORT, OpenRGBE
 from openrgb_ring_synth.topology.geometry import logical_order
 from openrgb_ring_synth.topology.store import (
     create_default_halo2_topology,
+    create_multi_halo2_topology,
     load_topology,
     save_topology,
 )
 
 DEFAULT_TOPOLOGY_PATH = Path("runtime/topology.json")
 DEFAULT_PRESETS_DIR = Path("presets")
+DEFAULT_SESSION_PATH = Path("runtime/session.json")
 _DEFAULT_ONSET_HOLD_S = 0.12
 _MAX_STEP_DT_S = 0.25
+
+# "Find my fans" probe: consecutive LED blocks painted in clearly distinct colors so the
+# operator can identify physical fan/chain order at a glance (red, green, blue, yellow,
+# magenta, cyan, orange, white).
+FAN_FINDER_COLORS: tuple[RgbColor, ...] = (
+    RgbColor(255, 0, 0),
+    RgbColor(0, 255, 0),
+    RgbColor(0, 0, 255),
+    RgbColor(255, 255, 0),
+    RgbColor(255, 0, 255),
+    RgbColor(0, 255, 255),
+    RgbColor(255, 128, 0),
+    RgbColor(255, 255, 255),
+)
+DEFAULT_FAN_FINDER_BLOCK = 24
+_MAX_FAN_FINDER_COLORS = 32
 
 
 class EngineConflictError(ValueError):
@@ -88,6 +111,8 @@ class MapperState:
     start_index: int | None = None
     end_index: int | None = None
     sdk_pushed: bool = False
+    block_size: int | None = None
+    block_colors: tuple[RgbColor, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -100,6 +125,8 @@ class MapperState:
             "start_index": self.start_index,
             "end_index": self.end_index,
             "sdk_pushed": self.sdk_pushed,
+            "block_size": self.block_size,
+            "block_colors": [c.to_hex() for c in self.block_colors],
         }
 
 
@@ -153,6 +180,15 @@ def _build_probe_buffer(
     return tuple(buf)
 
 
+def _build_block_buffer(
+    total_leds: int,
+    block_size: int,
+    colors: Sequence[RgbColor],
+) -> tuple[RgbColor, ...]:
+    """Paint consecutive `block_size` LED blocks with `colors`, cycling when blocks outnumber colors."""
+    return tuple(colors[(idx // block_size) % len(colors)] for idx in range(total_leds))
+
+
 class RingSynthEngine:
     """Integrated real-time lighting engine bridging PipeWire audio, compositor, mapper, and SDK."""
 
@@ -162,6 +198,7 @@ class RingSynthEngine:
         topology: Topology | None = None,
         topology_path: str | Path = DEFAULT_TOPOLOGY_PATH,
         presets_dir: str | Path = DEFAULT_PRESETS_DIR,
+        session_path: str | Path | None = None,
         initial_preset: str | Preset | None = None,
         registry: LayerRegistry | None = None,
         audio_capture: PipeWireMonitorCapture | Any | None = None,
@@ -175,12 +212,22 @@ class RingSynthEngine:
         openrgb_port: int = DEFAULT_PORT,
         clock: Callable[[], float] = time.monotonic,
         onset_hold_s: float = _DEFAULT_ONSET_HOLD_S,
+        sdk_max_fps: float | None = None,
     ) -> None:
         require_bool(enable_audio, "enable_audio")
         require_bool(enable_sdk, "enable_sdk")
         if manage_audio_lifecycle is not None:
             require_bool(manage_audio_lifecycle, "manage_audio_lifecycle")
         self._onset_hold_s = require_float(onset_hold_s, "onset_hold_s", min_value=0.0, max_value=2.0)
+        # OpenRGB never acknowledges LED frames; pushing faster than the hardware applies them
+        # builds an unbounded server-side backlog (growing LED lag, stalled SDK queries).
+        # `sdk_max_fps` caps LIVE pushes (latest frame wins); None = push every rendered frame.
+        self._sdk_min_interval: float | None = (
+            None
+            if sdk_max_fps is None
+            else 1.0 / require_float(sdk_max_fps, "sdk_max_fps", min_value=1.0, max_value=240.0)
+        )
+        self._last_sdk_push_ts: float | None = None
 
         self._clock: Callable[[], float] = clock
         self._registry: LayerRegistry = (
@@ -188,6 +235,8 @@ class RingSynthEngine:
         )
         self._preset_store: PresetStore = PresetStore(presets_dir, registry=self._registry)
         self._topology_path: Path = Path(topology_path)
+        self._session_path: Path | None = None if session_path is None else Path(session_path)
+        session_data = self._read_session_file()
 
         if topology is not None:
             if not isinstance(topology, Topology):
@@ -199,7 +248,11 @@ class RingSynthEngine:
             resolved_topology = create_default_halo2_topology()
         self._topology: Topology = resolved_topology
 
-        active_preset, is_dirty = self._load_initial_preset(initial_preset)
+        saved_preset_id = session_data.get("active_preset_id")
+        active_preset, is_dirty = self._load_initial_preset(
+            initial_preset,
+            session_preset_id=saved_preset_id if isinstance(saved_preset_id, str) else None,
+        )
         self._compositor: ZeroBleedCompositor = ZeroBleedCompositor(
             active_preset,
             registry=self._registry,
@@ -212,12 +265,25 @@ class RingSynthEngine:
         self._sdk_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._wake_event = threading.Event()
+        self._sdk_frame_event = threading.Event()
+        self._pending_sdk_frame: tuple[str, int, tuple[RgbColor, ...], int] | None = None
         self._loop_thread: threading.Thread | None = None
+        self._sdk_thread: threading.Thread | None = None
 
         # Audio subsystem setup (read-only PipeWire sink monitor via CaptureConfig validation).
         self._audio_enabled: bool = enable_audio
         self._audio_capture: PipeWireMonitorCapture | Any | None = None
         self._manage_audio_lifecycle: bool = False
+        resolved_audio_config = audio_config
+        if resolved_audio_config is None:
+            saved_audio_dev = session_data.get("audio_device")
+            if isinstance(saved_audio_dev, str):
+                try:
+                    resolved_audio_config = CaptureConfig(
+                        device=validate_monitor_device(saved_audio_dev)
+                    )
+                except (TypeError, ValueError):
+                    resolved_audio_config = None
         if audio_capture is not None:
             self._audio_capture = audio_capture
             self._manage_audio_lifecycle = (
@@ -227,7 +293,7 @@ class RingSynthEngine:
                 audio_capture.update_bands(active_preset.bands)
         elif enable_audio:
             self._audio_capture = PipeWireMonitorCapture(
-                config=audio_config,
+                config=resolved_audio_config,
                 bands=active_preset.bands if active_preset.bands else default_band_configs(),
                 stream_factory=audio_stream_factory,
                 clock=clock,
@@ -258,6 +324,7 @@ class RingSynthEngine:
         self._sdk_target_controller_query: str | None = None
         self._sdk_seen_device_list_updates: int = -1
         self._sdk_last_error: str | None = None
+        self._discovery_due = 0.0
         self._sdk_controllers_summary: list[dict[str, Any]] = []
 
         # Runtime frame / mode / mapper / onset latching state.
@@ -290,7 +357,60 @@ class RingSynthEngine:
         self._frames_rendered: int = 0
         self._sdk_frames_pushed: int = 0
 
-    def _load_initial_preset(self, initial_preset: str | Preset | None) -> tuple[Preset, bool]:
+    def _read_session_file(self) -> dict[str, Any]:
+        if self._session_path is None or not self._session_path.is_file():
+            return {}
+        try:
+            raw = json.loads(self._session_path.read_text(encoding="utf-8"))
+            return raw if isinstance(raw, dict) else {}
+        except Exception:
+            return {}
+
+    def _persist_session(self) -> None:
+        path = self._session_path
+        if path is None:
+            return
+        with self._lock:
+            preset_id = self._compositor.preset.id
+            audio_device: str | None = None
+            if self._audio_capture is not None and hasattr(self._audio_capture, "config"):
+                audio_device = getattr(self._audio_capture.config, "device", None)
+        payload = json.dumps(
+            {
+                "active_preset_id": preset_id,
+                "audio_device": audio_device,
+            },
+            indent=2,
+        ) + "\n"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                dir=str(path.parent),
+            )
+            tmp_path = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(payload)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
+        except OSError:
+            pass
+
+    def _load_initial_preset(
+        self,
+        initial_preset: str | Preset | None,
+        *,
+        session_preset_id: str | None = None,
+    ) -> tuple[Preset, bool]:
         if isinstance(initial_preset, Preset):
             for spec in initial_preset.layers:
                 self._registry.validate_spec(spec)
@@ -302,6 +422,13 @@ class RingSynthEngine:
             raise TypeError(
                 f"initial_preset must be Preset, preset ID str, or None, got {type(initial_preset).__name__}"
             )
+        if session_preset_id:
+            try:
+                safe_saved = validate_preset_id(session_preset_id)
+                if self._preset_store.exists(safe_saved):
+                    return self._preset_store.load(safe_saved), False
+            except Exception:
+                pass
         if self._preset_store.exists("ice-comet-bass-flash"):
             return self._preset_store.load("ice-comet-bass-flash"), False
         available = self._preset_store.list_ids()
@@ -364,12 +491,23 @@ class RingSynthEngine:
                 return
             self._stop_event.clear()
             self._wake_event.clear()
+            self._sdk_frame_event.clear()
+            self._pending_sdk_frame = None
             self._last_step_ts = float(self._clock())
             self._frame_timestamps.clear()
             self._fps_measured = 0.0
 
             if self._audio_capture is not None and self._manage_audio_lifecycle:
                 self._audio_capture.start()
+
+            if self._sdk_client is not None:
+                sdk_thread = threading.Thread(
+                    target=self._sdk_push_loop,
+                    name="openrgb-ring-synth-sdk-pusher",
+                    daemon=True,
+                )
+                self._sdk_thread = sdk_thread
+                sdk_thread.start()
 
             thread = threading.Thread(
                 target=self._run_loop,
@@ -380,18 +518,25 @@ class RingSynthEngine:
             thread.start()
 
     def stop(self, timeout: float = 2.0) -> None:
-        """Stop the render loop, managed audio capture, and owned SDK socket cleanly."""
+        """Stop the render loop, SDK pusher, managed audio capture, and owned SDK socket cleanly."""
         self._stop_event.set()
         self._wake_event.set()
+        self._sdk_frame_event.set()
         with self._lock:
             thread = self._loop_thread
+            sdk_thread = self._sdk_thread
+            self._pending_sdk_frame = None
 
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=timeout)
+        if sdk_thread is not None and sdk_thread is not threading.current_thread():
+            sdk_thread.join(timeout=timeout)
 
         with self._lock:
             if thread is None or not thread.is_alive():
                 self._loop_thread = None
+            if sdk_thread is None or not sdk_thread.is_alive():
+                self._sdk_thread = None
             self._fps_measured = 0.0
 
         if self._audio_capture is not None and self._manage_audio_lifecycle:
@@ -562,15 +707,78 @@ class RingSynthEngine:
             target_zone = topology.zone_index
             led_colors = frame.led_colors
             epoch = self._sdk_epoch
+            async_sdk = (
+                push_sdk
+                and self._sdk_thread is not None
+                and self._sdk_thread.is_alive()
+            )
+            if async_sdk:
+                self._pending_sdk_frame = (target_controller, target_zone, led_colors, epoch)
+                self._sdk_frame_event.set()
+                push_due = False
+            else:
+                push_due = push_sdk and self._sdk_push_due_locked(now)
 
-        if push_sdk:
+        if push_due:
             self._push_frame_to_sdk(
                 target_controller,
                 target_zone,
                 led_colors,
                 expected_epoch=epoch,
+                fence=False,
             )
         return frame
+
+    def _sdk_push_loop(self) -> None:
+        """Latest-frame-wins hardware-fenced SDK pusher preventing OpenRGB server queue lag."""
+        while not self._stop_event.is_set():
+            self._sdk_frame_event.wait(timeout=0.05)
+            if self._stop_event.is_set():
+                break
+            self._sdk_frame_event.clear()
+
+            with self._lock:
+                pending = self._pending_sdk_frame
+                self._pending_sdk_frame = None
+                interval = self._sdk_min_interval
+                last_push = self._last_sdk_push_ts
+
+            if pending is None:
+                continue
+
+            if interval is not None and last_push is not None:
+                now = float(self._clock())
+                remaining = interval - (now - last_push)
+                if remaining > 0.002:
+                    self._stop_event.wait(timeout=remaining)
+                    if self._stop_event.is_set():
+                        break
+                    with self._lock:
+                        fresher = self._pending_sdk_frame
+                        if fresher is not None:
+                            pending = fresher
+                            self._pending_sdk_frame = None
+
+            ctrl_name, zone_idx, colors, epoch = pending
+            with self._lock:
+                self._last_sdk_push_ts = float(self._clock())
+            self._push_frame_to_sdk(
+                ctrl_name,
+                zone_idx,
+                colors,
+                expected_epoch=epoch,
+                fence=True,
+            )
+
+    def _sdk_push_due_locked(self, now: float) -> bool:
+        """Return True (and record the push time) when a LIVE frame may go to the SDK now."""
+        interval = self._sdk_min_interval
+        last = self._last_sdk_push_ts
+        # 5% tolerance absorbs render-loop jitter so a 60 fps loop capped at 30 pushes every 2nd frame.
+        if interval is not None and last is not None and (now - last) < interval * 0.95:
+            return False
+        self._last_sdk_push_ts = now
+        return True
 
     def _record_fps_tick_locked(self, now: float) -> None:
         self._frame_timestamps.append(now)
@@ -616,6 +824,7 @@ class RingSynthEngine:
         self._sdk_resolved_controller = None
         self._sdk_target_controller_query = None
         self._sdk_seen_device_list_updates = -1
+        self._discovery_due = 0.0
 
     def _resolve_sdk_device_locked(self, controller_name: str, zone_index: int) -> int | None:
         client = self._sdk_client
@@ -634,6 +843,11 @@ class RingSynthEngine:
         ):
             return self._sdk_device_idx
 
+        # Bound polling while the user chooses a header or the target is missing.
+        if self._clock() < self._discovery_due and self._sdk_seen_device_list_updates == updates_counter:
+            return None
+        self._discovery_due = self._clock() + 2.0
+        self._sdk_seen_device_list_updates = updates_counter
         try:
             controllers = client.get_controllers()
             self._sdk_controllers_summary = [
@@ -647,6 +861,9 @@ class RingSynthEngine:
                 }
                 for ctrl in controllers
             ]
+            if controller_name == "Unconfigured":
+                self._sdk_last_error = "Choose a header in Setup to enable lighting."
+                return None
             ctrl = client.find_controller(controller_name, refresh=False)
             if ctrl is None:
                 self._sdk_device_idx = None
@@ -667,6 +884,36 @@ class RingSynthEngine:
                     f"(zones={len(ctrl.zones)})"
                 )
                 return None
+            zone = ctrl.zones[zone_index]
+            with self._lock:
+                desired_leds = self._topology.total_leds
+            if (
+                zone.leds_count != desired_leds
+                and zone.leds_min <= desired_leds <= zone.leds_max
+                and hasattr(client, "resize_zone")
+            ):
+                if client.resize_zone(ctrl.index, zone_index, desired_leds):
+                    # Refresh controller list so cached zone sizes and updates_counter stay synced.
+                    controllers = client.get_controllers()
+                    updates_counter = getattr(client, "device_list_updates", updates_counter)
+                    self._sdk_controllers_summary = [
+                        {
+                            "index": c.index,
+                            "name": c.name,
+                            "zones": [
+                                {"index": z.index, "name": z.name, "leds_count": z.leds_count}
+                                for z in c.zones
+                            ],
+                        }
+                        for c in controllers
+                    ]
+            # Re-read the actual size after a resize. Never send partial or oversize frames.
+            current = next((c for c in controllers if c.index == ctrl.index and c.name == ctrl.name), None)
+            if current is None or zone_index >= len(current.zones) or current.zones[zone_index].leds_count != desired_leds:
+                self._sdk_device_idx = None
+                self._sdk_last_error = f"OpenRGB header size does not match the map ({desired_leds} LEDs)"
+                return None
+            self._discovery_due = 0.0
             self._sdk_device_idx = ctrl.index
             self._sdk_resolved_controller = ctrl.name
             self._sdk_target_controller_query = controller_name
@@ -685,6 +932,7 @@ class RingSynthEngine:
         colors: Sequence[RgbColor],
         *,
         expected_epoch: int | None = None,
+        fence: bool = False,
     ) -> bool:
         client = self._sdk_client
         if client is None:
@@ -718,6 +966,10 @@ class RingSynthEngine:
                         ensure_direct=True,
                     )
                 )
+                if pushed and fence and hasattr(client, "get_controller_data"):
+                    # Wait for OpenRGB's controller mutex to release after HID write completes
+                    # so no server-side frame backlog can ever accumulate at any LED count.
+                    client.get_controller_data(device_idx)
             except (OSError, OpenRGBError) as exc:
                 self._invalidate_sdk_target_locked()
                 self._sdk_last_error = str(exc)
@@ -755,9 +1007,12 @@ class RingSynthEngine:
                     if self._sdk_epoch != expected_epoch:
                         return False
             try:
-                return bool(
+                ok = bool(
                     client.blackout(device_idx, zone_index, total_leds, ensure_direct=True)
                 )
+                if ok and hasattr(client, "get_controller_data"):
+                    client.get_controller_data(device_idx)
+                return ok
             except (OSError, OpenRGBError) as exc:
                 self._invalidate_sdk_target_locked()
                 self._sdk_last_error = str(exc)
@@ -773,6 +1028,7 @@ class RingSynthEngine:
         with self._lock:
             self._compositor.set_blackout(flag)
             self._sdk_epoch += 1
+            self._pending_sdk_frame = None
             epoch = self._sdk_epoch
             topology = self._topology
             if flag:
@@ -1169,6 +1425,20 @@ class RingSynthEngine:
                     preset = self._preset_store.load(preset_id)
                 except Exception:
                     continue
+                colors: list[str] = []
+                for layer in preset.layers:
+                    if not layer.enabled:
+                        continue
+                    hex_c = layer.color.to_hex()
+                    if hex_c not in colors:
+                        colors.append(hex_c)
+                    if len(colors) >= 3:
+                        break
+                if not colors:
+                    for layer in preset.layers[:3]:
+                        hex_c = layer.color.to_hex()
+                        if hex_c not in colors:
+                            colors.append(hex_c)
                 summaries.append(
                     {
                         "id": preset.id,
@@ -1176,6 +1446,7 @@ class RingSynthEngine:
                         "description": preset.description,
                         "layer_count": len(preset.layers),
                         "fps": preset.fps,
+                        "colors": colors,
                         "active": preset.id == active_id,
                     }
                 )
@@ -1205,6 +1476,7 @@ class RingSynthEngine:
                 self._audio_capture.update_bands(preset.bands)
             self._dirty = False
             self._wake_event.set()
+            self._persist_session()
             return preset
 
     def save_preset(
@@ -1275,6 +1547,8 @@ class RingSynthEngine:
                     self._audio_capture.update_bands(candidate.bands)
                 self._dirty = False
             self._wake_event.set()
+            if activate or candidate.id == self._compositor.preset.id:
+                self._persist_session()
             return candidate
 
     def duplicate_preset(
@@ -1286,7 +1560,7 @@ class RingSynthEngine:
         overwrite: bool = False,
         activate: bool = False,
     ) -> Preset:
-        """Duplicate an existing preset (from store or active in-memory preset) under `new_id`."""
+        """Duplicate an existing preset (preserving live edits when cloning the active preset)."""
         require_bool(overwrite, "overwrite")
         require_bool(activate, "activate")
         safe_src = validate_preset_id(source_id)
@@ -1295,18 +1569,18 @@ class RingSynthEngine:
         with self._lock:
             if not overwrite and self._preset_store.exists(safe_new):
                 raise EngineConflictError(f"Preset {safe_new!r} already exists")
-            if self._preset_store.exists(safe_src):
+            if self._compositor.preset.id == safe_src:
+                src = self._compositor.preset
+                cloned_name = f"{src.name} (Copy)" if new_name is None else new_name
+                cloned = replace(src, id=safe_new, name=cloned_name)
+                self._preset_store.save(cloned)
+            elif self._preset_store.exists(safe_src):
                 cloned = self._preset_store.duplicate(
                     safe_src,
                     safe_new,
                     new_name=new_name,
                     overwrite=overwrite,
                 )
-            elif self._compositor.preset.id == safe_src:
-                src = self._compositor.preset
-                cloned_name = f"{src.name} (Copy)" if new_name is None else new_name
-                cloned = replace(src, id=safe_new, name=cloned_name)
-                self._preset_store.save(cloned)
             else:
                 raise FileNotFoundError(f"Source preset {safe_src!r} not found")
 
@@ -1320,6 +1594,7 @@ class RingSynthEngine:
                     self._audio_capture.update_bands(cloned.bands)
                 self._dirty = False
                 self._wake_event.set()
+                self._persist_session()
             return cloned
 
     def delete_preset(self, preset_id: str) -> bool:
@@ -1419,8 +1694,14 @@ class RingSynthEngine:
         ring_id: str | None = None,
         color: RgbColor | str = WHITE,
         background: RgbColor | str = BLACK,
+        block_size: int | None = None,
+        block_colors: Sequence[RgbColor | str] | None = None,
     ) -> dict[str, Any]:
-        """Highlight LEDs in MAPPER mode on both preview buffer and OpenRGB SDK."""
+        """Highlight LEDs in MAPPER mode on both preview buffer and OpenRGB SDK.
+
+        `blocks` mode ("Find my fans") paints consecutive `block_size` LED blocks in
+        distinct `block_colors` (default `FAN_FINDER_COLORS`) to reveal physical chain order.
+        """
         if not isinstance(mode, str) or not mode.strip():
             raise ValueError("probe mode must be a non-empty string")
         kind = mode.strip().lower()
@@ -1434,6 +1715,8 @@ class RingSynthEngine:
             resolved_ring_id: str | None = None
             resolved_start: int | None = None
             resolved_end: int | None = None
+            resolved_block_size: int | None = None
+            resolved_block_colors: tuple[RgbColor, ...] = ()
 
             if kind == "single":
                 if led_index is None:
@@ -1463,15 +1746,36 @@ class RingSynthEngine:
                 ring = topology.get_ring(ring_id)
                 resolved_ring_id = ring.id
                 resolved_indices = logical_order(ring)
+            elif kind == "blocks":
+                resolved_block_size = require_int(
+                    DEFAULT_FAN_FINDER_BLOCK if block_size is None else block_size,
+                    "block_size",
+                    min_value=1,
+                    max_value=total_leds,
+                )
+                if block_colors is None:
+                    resolved_block_colors = FAN_FINDER_COLORS
+                else:
+                    if isinstance(block_colors, (str, bytes, bytearray)):
+                        raise ValueError("block_colors must be a sequence of colors")
+                    resolved_block_colors = tuple(RgbColor.parse(c) for c in block_colors)
+                    if not resolved_block_colors:
+                        raise ValueError("block_colors must contain at least one color")
+                    if len(resolved_block_colors) > _MAX_FAN_FINDER_COLORS:
+                        raise ValueError(f"block_colors supports at most {_MAX_FAN_FINDER_COLORS} colors")
+                resolved_indices = ()
             elif kind in {"clear", "blackout"}:
                 kind = "clear"
                 resolved_indices = ()
             else:
                 raise ValueError(
-                    f"Unsupported mapper probe mode {mode!r}; allowed: single, range, indices, ring, clear"
+                    f"Unsupported mapper probe mode {mode!r}; allowed: single, range, indices, ring, blocks, clear"
                 )
 
-            preview = _build_probe_buffer(total_leds, resolved_indices, probe_color, bg_color)
+            if kind == "blocks" and resolved_block_size is not None:
+                preview = _build_block_buffer(total_leds, resolved_block_size, resolved_block_colors)
+            else:
+                preview = _build_probe_buffer(total_leds, resolved_indices, probe_color, bg_color)
             self._mode = EngineMode.MAPPER
             self._sdk_epoch += 1
             epoch = self._sdk_epoch
@@ -1486,6 +1790,8 @@ class RingSynthEngine:
                 start_index=resolved_start,
                 end_index=resolved_end,
                 sdk_pushed=False,
+                block_size=resolved_block_size,
+                block_colors=resolved_block_colors,
             )
             self._latest_frame = CompositedFrame(
                 preview_colors=preview,
@@ -1509,6 +1815,7 @@ class RingSynthEngine:
             probe_color=probe_color,
             bg_color=bg_color,
             expected_epoch=epoch,
+            frame=preview,
         )
 
         with self._lock:
@@ -1532,6 +1839,7 @@ class RingSynthEngine:
         probe_color: RgbColor,
         bg_color: RgbColor,
         expected_epoch: int | None = None,
+        frame: Sequence[RgbColor] | None = None,
     ) -> bool:
         client = self._sdk_client
         if client is None:
@@ -1551,6 +1859,8 @@ class RingSynthEngine:
             try:
                 if kind == "clear":
                     ok = bool(client.blackout(device_idx, zone_index, total_leds, ensure_direct=True))
+                elif kind == "blocks" and frame is not None:
+                    ok = bool(client.push_zone_frame(device_idx, zone_index, frame, ensure_direct=True))
                 elif kind == "single" and len(resolved_indices) == 1:
                     ok = bool(
                         client.highlight_single_led(
@@ -1625,12 +1935,19 @@ class RingSynthEngine:
             valid_indices = tuple(
                 idx for idx in self._mapper_state.highlighted_indices if 0 <= idx < parsed.total_leds
             )
-            self._mapper_preview = _build_probe_buffer(
-                parsed.total_leds,
-                valid_indices,
-                self._mapper_state.probe_color,
-                self._mapper_state.background_color,
-            )
+            if self._mapper_state.probe_kind == "blocks" and self._mapper_state.block_colors:
+                self._mapper_preview = _build_block_buffer(
+                    parsed.total_leds,
+                    min(self._mapper_state.block_size or DEFAULT_FAN_FINDER_BLOCK, parsed.total_leds),
+                    self._mapper_state.block_colors,
+                )
+            else:
+                self._mapper_preview = _build_probe_buffer(
+                    parsed.total_leds,
+                    valid_indices,
+                    self._mapper_state.probe_color,
+                    self._mapper_state.background_color,
+                )
             if self._mode is EngineMode.MAPPER:
                 self._mapper_state = replace(self._mapper_state, highlighted_indices=valid_indices)
                 self._latest_frame = CompositedFrame(
@@ -1655,6 +1972,7 @@ class RingSynthEngine:
             target_changed = (
                 prev.controller_name != parsed.controller_name
                 or prev.zone_index != parsed.zone_index
+                or prev.total_leds != parsed.total_leds
             )
 
         if target_changed:
@@ -1663,6 +1981,48 @@ class RingSynthEngine:
 
         self._wake_event.set()
         return parsed
+
+    def apply_halo2_layout(
+        self,
+        fan_count: int,
+        *,
+        controller_name: str | None = None,
+        zone_index: int | None = None,
+        total_leds: int | None = None,
+        persist: bool = True,
+    ) -> Topology:
+        """Build and apply a sequential Cooler Master MF120 Halo2 multi-fan topology."""
+        with self._lock:
+            current = self._topology
+        resolved_controller = (
+            current.controller_name if controller_name is None else controller_name
+        )
+        resolved_zone = current.zone_index if zone_index is None else zone_index
+        topo = create_multi_halo2_topology(
+            fan_count=fan_count,
+            total_leds=total_leds,
+            controller_name=resolved_controller,
+            zone_index=resolved_zone,
+        )
+        return self.set_topology(topo, persist=persist)
+
+    # ------------------------------------------------------------------
+    # Audio Sink Monitor Discovery & Live Switching
+    # ------------------------------------------------------------------
+
+    def list_audio_sources(self) -> list[dict[str, Any]]:
+        """List available read-only PipeWire output sink monitor sources."""
+        return list_monitor_sources()
+
+    def set_audio_device(self, device: str) -> dict[str, Any]:
+        """Switch audio capture to a validated read-only sink monitor device."""
+        validated = validate_monitor_device(device)
+        with self._lock:
+            capture = self._audio_capture
+            if capture is not None and hasattr(capture, "set_device"):
+                capture.set_device(validated)
+            self._persist_session()
+            return self._audio_status_dict()
 
     # ------------------------------------------------------------------
     # Thread-Safe State & Telemetry Snapshots

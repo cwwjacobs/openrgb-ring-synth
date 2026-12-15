@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "cascade-aurora",
+  "name": "5-Fan Cascade",
+  "description": "Smooth emerald-teal wave flowing across every fan in sequence, accented by subtle frosty sparkles on high notes.",
+  "gamma": 2.2,
+  "master_brightness": 0.9,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.2
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.0,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.25
+    }
+  ],
+  "layers": [
+    {
+      "id": "teal_cascade",
+      "type": "fan_wave",
+      "name": "Teal Fan Cascade",
+      "enabled": true,
+      "zone_id": "all",
+      "band_id": "mids",
+      "color": "#00D4AA",
+      "secondary_color": null,
+      "brightness_cap": 0.9,
+      "blend_mode": "replace",
+      "params": {
+        "speed": 0.35,
+        "direction": 1,
+        "wavelength": 1.0,
+        "min_brightness": 0.14,
+        "audio_boost": 0.65,
+        "phase_mode": "per_fan"
+      }
+    },
+    {
+      "id": "frost_sparkle",
+      "type": "sparkle",
+      "name": "High-Hat Frost Sparkles",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "highs",
+      "color": "#E8FBFF",
+      "secondary_color": null,
+      "brightness_cap": 0.85,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.25,
+        "decay_ms": 110.0,
+        "min_level": 0.2,
+        "seed": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "hub-beat-relay",
+  "name": "Beat Relay • Shared",
+  "description": "Kicks alternate between two sets of cyan rim lights over a mint bass pulse.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.2
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.1,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.0,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.28
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.25
+    }
+  ],
+  "layers": [
+    {
+      "id": "hub_beat_relay_0",
+      "type": "solid",
+      "name": "Deep Slate Floor",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "sub_bass",
+      "color": "#33FF7C",
+      "secondary_color": null,
+      "brightness_cap": 0.54,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.18,
+        "audio_reactivity": 1
+      }
+    },
+    {
+      "id": "hub_beat_relay_1",
+      "type": "band_flash",
+      "name": "Kick Beat Relay",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "kick",
+      "color": "#00C8FF",
+      "secondary_color": null,
+      "brightness_cap": 0.95,
+      "blend_mode": "replace",
+      "params": {
+        "hold_ms": 65,
+        "decay_ms": 295,
+        "decay_curve": 1.2,
+        "trigger_level": 0.0,
+        "pattern": "alternating",
+        "velocity_scale": false
+      }
+    }
+  ]
+}

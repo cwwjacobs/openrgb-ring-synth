@@ -21,7 +21,7 @@ export function createPresetBar(container, handlers) {
     const label = document.createElement("label");
     label.htmlFor = "preset-select";
     label.className = "theme-group-label";
-    label.textContent = "Preset";
+    label.textContent = "Scene";
 
     const select = document.createElement("select");
     select.id = "preset-select";
@@ -50,11 +50,10 @@ export function createPresetBar(container, handlers) {
       }
     });
 
-    const desc = document.createElement("p");
-    desc.className = "preset-desc";
-    desc.textContent = active.description || "Custom audio-reactive lighting preset";
+    // The long scene description is a hover tooltip instead of small print.
+    select.title = active.description || "";
 
-    leftRow.append(label, select, desc);
+    leftRow.append(label, select);
 
     const actionsRow = document.createElement("div");
     actionsRow.className = "preset-row";
@@ -62,13 +61,13 @@ export function createPresetBar(container, handlers) {
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
     saveBtn.className = state.dirty ? "btn btn--primary" : "btn";
-    saveBtn.textContent = state.dirty ? "Save *" : "Save";
+    saveBtn.textContent = state.dirty ? "Save changes" : "Saved";
     saveBtn.addEventListener("click", () => handlers.onSave(active.id));
 
     const dupBtn = document.createElement("button");
     dupBtn.type = "button";
     dupBtn.className = "btn";
-    dupBtn.textContent = "Duplicate / Save As";
+    dupBtn.textContent = "Save as new scene";
     dupBtn.addEventListener("click", () => {
       showDuplicate = !showDuplicate;
       render(lastState);
@@ -77,7 +76,7 @@ export function createPresetBar(container, handlers) {
     const exportBtn = document.createElement("button");
     exportBtn.type = "button";
     exportBtn.className = "btn";
-    exportBtn.textContent = "Export JSON";
+    exportBtn.textContent = "Export";
     exportBtn.addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(active, null, 2) + "\n"], {
         type: "application/json",
@@ -113,7 +112,7 @@ export function createPresetBar(container, handlers) {
     const importBtn = document.createElement("button");
     importBtn.type = "button";
     importBtn.className = "btn";
-    importBtn.textContent = "Import JSON";
+    importBtn.textContent = "Import";
     importBtn.addEventListener("click", () => importInput.click());
 
     const deleteBtn = document.createElement("button");
@@ -136,20 +135,20 @@ export function createPresetBar(container, handlers) {
 
       const idInput = document.createElement("input");
       idInput.className = "input input--sm input--mono";
-      idInput.placeholder = "new-preset-slug";
+      idInput.placeholder = "file-name (no spaces)";
       idInput.value = `${active.id}-copy`;
       idInput.required = true;
 
       const nameInput = document.createElement("input");
       nameInput.className = "input input--sm";
-      nameInput.placeholder = "Display Name";
+      nameInput.placeholder = "Scene name";
       nameInput.value = `${active.name} (Copy)`;
       nameInput.required = true;
 
       const confirmBtn = document.createElement("button");
       confirmBtn.type = "submit";
       confirmBtn.className = "btn btn--sm btn--primary";
-      confirmBtn.textContent = "Create & Activate";
+      confirmBtn.textContent = "Create scene";
 
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";

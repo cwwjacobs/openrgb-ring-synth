@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "id": "dual-ring-quad-split",
+  "name": "Quad Band Ring Split",
+  "description": "Splits all 4 audio bands across the 2 physical rings: Inner Hubs carry Royal Purple Sub-Bass + Gold Highs sparks; Outer Halos carry Hot Pink Mids flow + Cyan Kick punches.",
+  "gamma": 2.2,
+  "master_brightness": 0.95,
+  "fps": 60,
+  "bands": [
+    {
+      "id": "sub_bass",
+      "name": "Sub-Bass",
+      "low_hz": 20.0,
+      "high_hz": 75.0,
+      "gain": 1.0,
+      "onset_threshold": 1.52,
+      "cooldown_ms": 150.0,
+      "smoothing": 0.25
+    },
+    {
+      "id": "kick",
+      "name": "Kick / Punch",
+      "low_hz": 75.0,
+      "high_hz": 180.0,
+      "gain": 1.05,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 130.0,
+      "smoothing": 0.22
+    },
+    {
+      "id": "mids",
+      "name": "Mids",
+      "low_hz": 250.0,
+      "high_hz": 2500.0,
+      "gain": 1.05,
+      "onset_threshold": 1.48,
+      "cooldown_ms": 100.0,
+      "smoothing": 0.25
+    },
+    {
+      "id": "highs",
+      "name": "Highs / Hats",
+      "low_hz": 5000.0,
+      "high_hz": 16000.0,
+      "gain": 1.15,
+      "onset_threshold": 1.5,
+      "cooldown_ms": 75.0,
+      "smoothing": 0.22
+    }
+  ],
+  "layers": [
+    {
+      "id": "inner_sub_bass",
+      "type": "solid",
+      "name": "Inner Hub: Royal Purple Sub-Bass",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "sub_bass",
+      "color": "#7B1FFF",
+      "secondary_color": null,
+      "brightness_cap": 0.65,
+      "blend_mode": "replace",
+      "params": {
+        "min_brightness": 0.3,
+        "audio_reactivity": 0.7
+      }
+    },
+    {
+      "id": "inner_highs_spark",
+      "type": "sparkle",
+      "name": "Inner Hub: Gold Highs Sparks",
+      "enabled": true,
+      "zone_id": "role:inner",
+      "band_id": "highs",
+      "color": "#FFB800",
+      "secondary_color": null,
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "density": 0.38,
+        "decay_ms": 135.0,
+        "min_level": 0.14,
+        "seed": null
+      }
+    },
+    {
+      "id": "outer_mids_flow",
+      "type": "audio_comet",
+      "name": "Outer Halo: Hot Pink Mids Flow",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "mids",
+      "color": "#FF1493",
+      "secondary_color": null,
+      "brightness_cap": 0.85,
+      "blend_mode": "replace",
+      "params": {
+        "base_speed": 0.32,
+        "direction": 1,
+        "comet_count": 2,
+        "tail_length": 0.35,
+        "head_width": 1.0,
+        "spawn_on_hit": false,
+        "max_spawned": 2,
+        "spawn_speed": 1.1,
+        "spawn_revolutions": 1.0,
+        "speed_kick": 0.55,
+        "speed_drag": 4.0,
+        "tail_punch": 0.3,
+        "flip_on_hit": false
+      }
+    },
+    {
+      "id": "outer_kick_vu",
+      "type": "vu_arc",
+      "name": "Outer Halo: Cyan Kick Punch",
+      "enabled": true,
+      "zone_id": "role:outer",
+      "band_id": "kick",
+      "color": "#00E5FF",
+      "secondary_color": "#FFB800",
+      "brightness_cap": 1.0,
+      "blend_mode": "replace",
+      "params": {
+        "mode": "mirror",
+        "sensitivity": 1.55,
+        "floor_level": 0.0,
+        "peak_hold_ms": 220.0,
+        "peak_decay": 1.6,
+        "origin_offset": 0.5
+      }
+    }
+  ]
+}
